@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "export": "node export-glb.mjs"
+    "export": "node export-glb.mjs",
+    "build:blender": "python3 blender/build.py character_blender.glb && python3 blender/vrm_export.py character_blender.glb character.vrm"
   },
   "repository": {
     "type": "git",
@@ -18,6 +19,7 @@
   },
   "homepage": "https://github.com/tokutake/yohane#readme",
   "dependencies": {
+    "@pixiv/three-vrm": "^3.5.5",
     "three": "^0.170.0"
   },
   "type": "module"

@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>VRM check</title>
+<style>html,body{margin:0;height:100%;background:#dcd8e6;overflow:hidden}</style>
+<script type="importmap">{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+ "three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+ "@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.5.5/lib/three-vrm.module.min.js"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xdcd8e6);
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1, 2.5, 3); scene.add(key);
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 30), innerWidth / innerHeight, 0.01, 50);
+const [px, py, pz, tx, ty, tz] = (q.get('cam') || '0,0.85,4.2,0,0.85,0').split(',').map(Number);
+cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz);
+const loader = new GLTFLoader(); loader.register((p) => new VRMLoaderPlugin(p));
+loader.load(q.get('model'), (gltf) => {
+  const vrm = gltf.userData.vrm;
+  if (!vrm) { console.log('NOT A VRM'); window.__ready = true; return; }
+  console.log('VRM ok: bones', Object.keys(vrm.humanoid.humanBones).length, 'expr', vrm.expressionManager.expressions.length, 'springs', vrm.springBoneManager ? vrm.springBoneManager.joints.size : 0);
+  scene.add(vrm.scene);
+  const H = (n) => vrm.humanoid.getNormalizedBoneNode(n);
+  const pose = q.get('pose') || 'a';
+  if (pose !== 't') {
+    H('leftUpperArm').rotation.z = -1.15; H('rightUpperArm').rotation.z = 1.15;
+    H('leftLowerArm').rotation.y = 0.25; H('rightLowerArm').rotation.y = -0.25;
+  }
+  if (pose === 'cool') {
+    H('leftUpperArm').rotation.z = -1.3; H('rightUpperArm').rotation.z = 1.25;
+    H('rightLowerArm').rotation.y = -0.6; H('spine').rotation.y = -0.15; H('spine').rotation.z = 0.04;
+    H('head').rotation.z = -0.12; H('head').rotation.y = 0.15; H('head').rotation.x = 0.05;
+    H('rightUpperLeg').rotation.x = -0.18; H('rightLowerLeg').rotation.x = 0.3; H('rightUpperLeg').rotation.z = 0.06;
+  }
+  if (q.get('expr')) for (const e of q.get('expr').split(',')) vrm.expressionManager.setValue(e, 1);
+  if (q.get('turn')) vrm.scene.rotation.y = +q.get('turn');
+  vrm.update(0);
+  for (let i = 0; i < 120; i++) vrm.update(1 / 60);   // let spring bones settle
+  r.render(scene, cam); window.__ready = true;
+}, undefined, (e) => { console.log('load error', e.message || e); window.__ready = true; });
+</script></body></html>

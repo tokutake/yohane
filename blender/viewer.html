@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Model check</title>
+<style>html,body{margin:0;height:100%;background:#d9d5e3;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight); r.outputColorSpace = THREE.SRGBColorSpace;
+r.toneMapping = THREE.NeutralToneMapping;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd9d5e3);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xa898c8, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(1, 2.5, 3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xd8ccff, 1.0); rim.position.set(-2, 2, -2); scene.add(rim);
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 30), innerWidth / innerHeight, 0.01, 50);
+const [px, py, pz, tx, ty, tz] = (q.get('cam') || '0,0.85,4.2,0,0.85,0').split(',').map(Number);
+cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz);
+new GLTFLoader().load(q.get('model'), (g) => {
+  scene.add(g.scene);
+  if (q.get('wire')) { const ms = []; g.scene.traverse((o) => o.isMesh && ms.push(o)); ms.forEach((o) => { const w = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, transparent: true, opacity: 0.25 })); o.add(w); }); }
+  // pose: rotate bones in WORLD space. pose=a (A-pose) or pose=walk
+  const bones = {}; g.scene.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  const rotW = (name, axis, ang) => {
+    const b = bones[name]; if (!b) return;
+    b.updateWorldMatrix(true, false);
+    const pw = new THREE.Quaternion(); b.parent.getWorldQuaternion(pw);
+    const qw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis), ang);
+    const bw = pw.clone().multiply(b.quaternion);
+    b.quaternion.copy(pw.clone().invert().multiply(qw).multiply(bw));
+    b.updateMatrixWorld(true);
+  };
+  const pose = q.get('pose');
+  if (pose) {
+    rotW('LeftUpperArm', [0, 0, 1], -1.15); rotW('RightUpperArm', [0, 0, 1], 1.15);
+    rotW('LeftLowerArm', [0, 1, 0], -0.25); rotW('RightLowerArm', [0, 1, 0], 0.25);
+  }
+  if (pose === 'walk') {
+    rotW('LeftUpperLeg', [1, 0, 0], -0.5); rotW('LeftLowerLeg', [1, 0, 0], 0.6);
+    rotW('RightUpperLeg', [1, 0, 0], 0.3); rotW('Spine', [0, 1, 0], 0.2); rotW('Head', [1, 0, 0], 0.2);
+    rotW('LeftUpperArm', [1, 0, 0], 0.5); rotW('LeftLowerArm', [1, 0, 0], -1.2);
+  }
+  if (q.get('morph')) g.scene.traverse((o) => { if (o.morphTargetDictionary) for (const m of q.get('morph').split(',')) { const i = o.morphTargetDictionary[m]; if (i !== undefined) o.morphTargetInfluences[i] = 1; } });
+  r.render(scene, cam); window.__ready = true;
+}, undefined, (e) => { console.log('load error', e); window.__ready = true; });
+</script></body></html>
