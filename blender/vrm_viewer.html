@@ -39,7 +39,23 @@ loader.load(q.get('model'), (gltf) => {
     H('head').rotation.z = -0.12; H('head').rotation.y = 0.15; H('head').rotation.x = 0.05;
     H('rightUpperLeg').rotation.x = -0.18; H('rightLowerLeg').rotation.x = 0.3; H('rightUpperLeg').rotation.z = 0.06;
   }
+  const P = {
+    armsup: () => { H('leftUpperArm').rotation.set(0, 0, 1.25); H('rightUpperArm').rotation.set(0, 0, -1.25); H('leftLowerArm').rotation.set(0,0,0); H('rightLowerArm').rotation.set(0,0,0); },
+    armsfwd: () => { H('leftUpperArm').rotation.set(0, -1.45, 0); H('rightUpperArm').rotation.set(0, 1.45, 0); H('leftLowerArm').rotation.set(0, -0.6, 0); H('rightLowerArm').rotation.set(0, 0.6, 0); },
+    squat: () => { for (const s of ['left', 'right']) { H(s + 'UpperLeg').rotation.set(-1.75, 0, s === 'left' ? -0.25 : 0.25); H(s + 'LowerLeg').rotation.x = 2.3; H(s + 'Foot').rotation.x = -0.5; }
+                   H('hips').position.y -= 0.42; H('spine').rotation.x = 0.45; H('head').rotation.x = -0.3; },
+    sit: () => { for (const s of ['left', 'right']) { H(s + 'UpperLeg').rotation.set(-1.5, 0, 0); H(s + 'LowerLeg').rotation.x = 1.5; }
+                 H('hips').position.y -= 0.36; },
+    walk: () => { H('leftUpperLeg').rotation.x = -0.55; H('leftLowerLeg').rotation.x = 0.7; H('rightUpperLeg').rotation.x = 0.4; H('rightLowerLeg').rotation.x = 0.3;
+                  H('leftUpperArm').rotation.x = 0.4; H('rightUpperArm').rotation.x = -0.4; },
+    fist: () => { for (const s of ['left', 'right']) { const k = s === 'left' ? -1 : 1;
+                   for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const seg of ['Proximal', 'Intermediate', 'Distal']) H(s + f + seg).rotation.z = 1.3 * k * (seg === 'Proximal' ? 1.1 : 1);
+                   H(s + 'ThumbProximal').rotation.y = 0.6 * k; H(s + 'ThumbDistal').rotation.y = 0.6 * k; } },
+    twist: () => { H('spine').rotation.y = 0.5; H('chest').rotation.y = 0.3; H('neck').rotation.y = 0.4; H('head').rotation.y = 0.3; },
+  };
+  for (const name of (q.get('test') || '').split(',').filter(Boolean)) P[name]();
   if (q.get('expr')) for (const e of q.get('expr').split(',')) vrm.expressionManager.setValue(e, 1);
+  if (q.get('look')) { const [yw, pt] = q.get('look').split(',').map(Number); vrm.lookAt.autoUpdate = true; vrm.lookAt.target = null; vrm.lookAt.yaw = yw; vrm.lookAt.pitch = pt; }
   if (q.get('turn')) vrm.scene.rotation.y = +q.get('turn');
   vrm.update(0);
   for (let i = 0; i < 120; i++) vrm.update(1 / 60);   // let spring bones settle

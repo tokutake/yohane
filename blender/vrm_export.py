@@ -195,7 +195,9 @@ def main(src, dst):
             if not decal and nm != 'hair' and not skinlike:
                 ext['shadeColorFactor'] = [0.72, 0.68, 0.82]
             if nm == 'hair':
-                ext['shadeColorFactor'] = [0.78, 0.72, 0.95]
+                ext['shadeColorFactor'] = [0.82, 0.77, 0.97]
+                # softer terminator: many overlapping locks make a hard toon edge look ragged
+                ext['shadingToonyFactor'] = 0.55; ext['shadingShiftFactor'] = -0.2
             if skinlike:
                 ext['shadeColorFactor'] = [0.94, 0.8, 0.82]
         m.setdefault('extensions', {})['VRMC_materials_mtoon'] = ext

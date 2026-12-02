@@ -230,7 +230,18 @@ def tuck_hair_under_cap(hair_obj, margin=0.006):
         d = v.co - HC
         th = math.atan2(d.x, -(d.y - 0.004))
         zr = cap_rim_z(th)
-        if d.z <= zr: continue
+        if d.z <= zr:
+            # just below the rim: let the hair flare out gradually instead of
+            # jutting out sideways like a shelf
+            k = (zr - d.z) / 0.06
+            if k < 1 and d.y < 0:
+                ex, ey = d.x, d.y - 0.004
+                rh = math.sqrt((ex / CAP_A) ** 2 + (ey / CAP_B) ** 2)
+                lim = 0.97 + 0.3 * k
+                if rh > lim:
+                    nr = lim + (rh - lim) * 0.55      # soft: keeps layer order, no z-fighting
+                    v.co = HC + Vector((ex * nr / rh, ey * nr / rh + 0.004, d.z))
+            continue
         ex, ey, ez = d.x, d.y - 0.004, d.z - zr
         rho = math.sqrt((ex / (CAP_A - margin)) ** 2 + (ey / (CAP_B - margin)) ** 2 + (ez / (CAP_TOP - zr - margin)) ** 2)
         if rho > 1:
