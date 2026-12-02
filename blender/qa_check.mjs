@@ -65,6 +65,25 @@ for (const m of js.meshes) for (const p of m.primitives) {
 }
 check('A3', 'skin weights: <=4 influences, normalised, none empty', extraSets === 0 && badSum === 0 && unweighted === 0, `extra sets ${extraSets}, bad sums ${badSum}, empty ${unweighted} / ${total}`, 'all 0');
 
+// ---- mesh health (A4) ----
+let degenerate = 0, loose = 0, nonfinite = 0, triTotal = 0;
+for (const m of js.meshes) for (const p of m.primitives) {
+  const P = readAcc(p.attributes.POSITION); const I = readAcc(p.indices);
+  const used = new Uint8Array(P.count);
+  for (let k = 0; k < P.arr.length; k++) if (!Number.isFinite(P.arr[k])) nonfinite++;
+  for (let t = 0; t < I.count; t += 3) {
+    const a = I.arr[t], b = I.arr[t + 1], c = I.arr[t + 2]; used[a] = used[b] = used[c] = 1; triTotal++;
+    const v = (i) => [P.arr[i * 3], P.arr[i * 3 + 1], P.arr[i * 3 + 2]];
+    const A = v(a), B = v(b), C = v(c);
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    if (Math.hypot(...cr) < 1e-12) degenerate++;
+  }
+  for (const x of used) if (!x) loose++;
+}
+check('A4', 'mesh health: no NaN, no loose verts, degenerate tris < 0.5%', nonfinite === 0 && loose === 0 && degenerate / triTotal < 0.005,
+  `nan ${nonfinite}, loose ${loose}, degenerate ${degenerate} (${(degenerate / triTotal * 100).toFixed(2)}%)`, 'nan 0, loose 0, <0.5%');
+
 // ---- VRM ----
 const vrm = js.extensions?.VRMC_vrm;
 const req = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand',

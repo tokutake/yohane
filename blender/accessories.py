@@ -78,7 +78,7 @@ def cap_image():
 
 def build_cap():
     mt = material('cap', 0xffffff, 0.8, image=cap_image())
-    crown = grid_mesh('CapCrown', lambda i, j: cap_point(2 * math.pi * i, (math.pi / 2) * j), 40, 12,
+    crown = grid_mesh('CapCrown', lambda i, j: cap_point(2 * math.pi * i, (math.pi / 2) * 0.96 * j), 40, 12,
                       uvfn=lambda i, j: (i, j), closed_u=False)
     set_mat(crown, mt)
     crown.data.materials.append(material('cap_inner', 0x15131a, 0.9))
@@ -104,7 +104,7 @@ def build_cap():
     # side pins + ring (street detail)
     metal = material('metal', 0xc4c4cf, 0.3, 0.9)
     p = cap_point(math.pi / 2 - 0.5, 0.3)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.009, minor_radius=0.0016, location=p, rotation=(math.pi / 2, 0, math.pi / 2 - 0.5 + math.pi / 2))
+    bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.009, minor_radius=0.0016, location=p, rotation=(math.pi / 2, 0, math.pi / 2 - 0.5 + math.pi / 2))
     r = bpy.context.active_object; r.name = 'CapRing'; set_mat(r, metal)
     pins = []
     for k in range(2):
@@ -136,13 +136,13 @@ def build_headphones():
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.042, depth=0.032, location=c + n * 0.006, rotation=rot)
         shell = bpy.context.active_object; shell.name = 'PhonesCup'
         b = shell.modifiers.new('bev', 'BEVEL'); b.width = 0.008; b.segments = 4; apply_mods(shell); set_mat(shell, blk); smooth(shell)
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.03, minor_radius=0.0055, location=c + n * 0.022, rotation=rot)
+        bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.03, minor_radius=0.0055, location=c + n * 0.022, rotation=rot)
         ring = bpy.context.active_object; ring.name = 'PhonesRing'; set_mat(ring, pur); smooth(ring)
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.024, depth=0.004, location=c + n * 0.022, rotation=rot)
         plate = bpy.context.active_object; plate.name = 'PhonesPlate'; set_mat(plate, pur); smooth(plate)
         bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.009, depth=0.006, location=c + n * 0.024, rotation=rot)
         dot = bpy.context.active_object; dot.name = 'PhonesHub'; set_mat(dot, blk)
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.034, minor_radius=0.009, location=c - n * 0.012, rotation=rot)
+        bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.034, minor_radius=0.009, location=c - n * 0.012, rotation=rot)
         pad = bpy.context.active_object; pad.name = 'PhonesPad'; set_mat(pad, soft); smooth(pad)
         # yoke connecting cup to band
         bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.004, depth=0.05, location=c + Vector((0.015 * s, 0.03, 0.0)), rotation=(math.pi / 2, 0, 0.5 * s))
@@ -175,7 +175,7 @@ def build_sneaker(side, ankle):
     sx = 1 if side > 0 else -1
     ax, ay = ankle.x, ankle.y
     heel, toe = ay + 0.075, ay - 0.185
-    mt = material('sneaker_upper', 0xffffff, 0.7, image=sneaker_image())
+    mt = bpy.data.materials.get('sneaker_upper') or material('sneaker_upper', 0xffffff, 0.7, image=sneaker_image())
     def width(t):  # t 0 heel -> 1 toe
         return 0.036 + 0.016 * math.sin(math.pi * min(1, t * 1.25)) ** 0.7 - 0.012 * max(0, t - 0.85) / 0.15
     def height(t):
@@ -224,17 +224,15 @@ def build_sneaker(side, ankle):
 
 
 def tuck_hair_under_cap(hair_obj, margin=0.006):
-    """pull hair vertices that poke through the crown back inside it"""
+    """pull hair vertices that poke through the crown back inside it (radial
+    scaling from the rim centre, so nothing collapses onto the axis)"""
     for v in hair_obj.data.vertices:
         d = v.co - HC
         th = math.atan2(d.x, -(d.y - 0.004))
         zr = cap_rim_z(th)
         if d.z <= zr: continue
-        e = math.asin(min(1.0, (d.z - zr) / (CAP_TOP - zr)))
-        ce = math.cos(e)
-        ex, ey = math.sin(th) * (CAP_A - margin) * ce, -math.cos(th) * (CAP_B - margin) * ce
-        lim = math.hypot(ex, ey); cur = math.hypot(d.x, d.y - 0.004)
-        if cur > lim and cur > 1e-6:
-            k = lim / cur
-            v.co.x = HC.x + d.x * k; v.co.y = HC.y + 0.004 + (d.y - 0.004) * k
+        ex, ey, ez = d.x, d.y - 0.004, d.z - zr
+        rho = math.sqrt((ex / (CAP_A - margin)) ** 2 + (ey / (CAP_B - margin)) ** 2 + (ez / (CAP_TOP - zr - margin)) ** 2)
+        if rho > 1:
+            v.co = HC + Vector((ex / rho, ey / rho + 0.004, zr + ez / rho))
     hair_obj.data.update()

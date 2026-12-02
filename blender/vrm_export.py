@@ -169,7 +169,7 @@ def main(src, dst):
         nm = m['name']
         pbr = m.setdefault('pbrMetallicRoughness', {})
         bc = pbr.get('baseColorFactor', [1, 1, 1, 1])
-        decal = nm in ('eye_white', 'eye_iris', 'eye_lash', 'eye_lash_lower', 'brow', 'mouth_line', 'mouth_inner', 'nose_line')
+        decal = nm == 'face_parts' or nm in ('eye_white', 'eye_iris', 'eye_lash', 'eye_lash_lower', 'brow', 'mouth_line', 'mouth_inner', 'nose_line')
         skinlike = nm.startswith('skin')
         if decal:
             shade = bc[:3]
@@ -203,6 +203,15 @@ def main(src, dst):
     for m in js['materials']:
         mtoon(m)
 
+    # skinned meshes must be scene roots (glTF validator NODE_SKINNED_MESH_NON_ROOT)
+    scene = js['scenes'][js.get('scene', 0)]
+    for i, n in enumerate(nodes):
+        if 'skin' in n and i in parent:
+            p = parent[i]
+            nodes[p]['children'].remove(i)
+            if not nodes[p]['children']: del nodes[p]['children']
+            for k in ('rotation', 'scale', 'matrix', 'translation'): n.pop(k, None)
+            scene['nodes'].append(i)
     js.setdefault('extensions', {})['VRMC_vrm'] = vrm
     js['extensions']['VRMC_springBone'] = spring
     used = set(js.get('extensionsUsed', [])) | {'VRMC_vrm', 'VRMC_springBone', 'VRMC_materials_mtoon'}

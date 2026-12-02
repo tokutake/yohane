@@ -11,7 +11,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 def trim_hidden(b):
     import bmesh
     bm = bmesh.new(); bm.from_mesh(b.data)
-    kill = [f for f in bm.faces if f.calc_center_median().z < 0.075]
+    kill = [f for f in bm.faces if f.calc_center_median().z < 0.14]
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(b.data); bm.free()
 
@@ -75,15 +75,23 @@ def build():
         bpy.ops.object.join()
         o = bpy.context.active_object; o.name = name; o.data.name = name
         return o
-    face_obj = join([face, h] + ears, 'Face')
+    face_obj = join([face], 'Face')
     hair_obj = join([strands, scalp, hshell], 'Hair')
-    body_obj = join([b], 'Body')
+    if not b.data.uv_layers:
+        uvb = b.data.uv_layers.new(name='UVMap')
+        for d in uvb.data: d.uv = (0.5, 0.5)
+    body_obj = join([b, h] + ears, 'Body')
     outfit = join([top, shorts, socks, jacket, hood] + belt + garter + bandage + strings + straps + cap + phones + shoes[1] + shoes[-1], 'Outfit')
     for o in (face_obj, hair_obj, body_obj, outfit):
         # keep 4 strongest influences, normalised (game engines expect <=4)
         select_only(o)
         bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
         bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
+    import atlas
+    atlas.build_atlas([body_obj], 'skin', size=1024)
+    atlas.build_atlas([face_obj], 'face_parts', size=512)
+    atlas.build_atlas([hair_obj], 'hair', size=512)
+    atlas.build_atlas([outfit], 'outfit', size=2048)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (face_obj, hair_obj, body_obj, outfit))
     print('OUT triangles:', tris, 'bones:', len(rig.data.bones))
     return rig

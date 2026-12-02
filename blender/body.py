@@ -68,6 +68,8 @@ def build_body():
     sv[pelvis].use_root = True
     sub = obj.modifiers.new('sub', 'SUBSURF'); sub.levels = 2
     apply_mods(obj)
+    dec = obj.modifiers.new('dec', 'DECIMATE'); dec.ratio = 0.55; dec.use_symmetry = True; dec.symmetry_axis = 'X'
+    apply_mods(obj)
     sculpt(obj)
     smooth(obj)
     return obj

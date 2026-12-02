@@ -142,10 +142,13 @@ def iris_2d(p, s):
             u, v = i / (IR - 1), j / (IR - 1)
             x = cx + (u - 0.5) * 2 * rx * sc
             z = cz + (v - 0.5) * 2 * rz * sc
-            # clamp into the lid opening
+            # squeeze each column into the lid opening (keeps faces non-degenerate)
             t = min(1, max(0, (x - x_in) / (x_out - x_in)))
-            z = min(z, up(t) - 0.0004)
-            z = max(z, lo(t) + 0.0004) if up(t) - 0.0004 > lo(t) + 0.0004 else up(t) - 0.0004
+            top, bot = up(t) - 0.0004, lo(t) + 0.0004
+            z0 = cz - rz * sc; z1 = cz + rz * sc
+            lo_z = max(z0, bot); hi_z = min(z1, top)
+            if hi_z <= lo_z: z = top
+            else: z = lo_z + (z - z0) / (z1 - z0) * (hi_z - lo_z)
             out.append((x, z))
     return out
 
@@ -176,7 +179,7 @@ def mouth_2d(p):
     for i in range(n):
         t = i / (n - 1); x = (t - 0.5) * 2 * w * 0.92
         top = cz + smile * ((2 * t - 1) ** 2)
-        depth = h * math.sin(math.pi * t) ** 0.8
+        depth = max(h, 0.0007) * math.sin(math.pi * t) ** 0.8 + 0.0002
         for j in range(5):
             inner.append((x, top - depth * j / 4))
     return strip(line, ws), inner
@@ -321,6 +324,7 @@ def build_face(head):
     return obj
 
 def uv_head(head):
+    while head.data.uv_layers: head.data.uv_layers.remove(head.data.uv_layers[0])
     uvl = head.data.uv_layers.new(name='UVMap')
     me = head.data
     for loop in me.loops:
@@ -343,4 +347,5 @@ def build_head():
         e = bpy.context.active_object; e.scale = (0.4, 0.75, 1.0); e.rotation_euler = (0, 0, -0.25 * s)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
         set_mat(e, bpy.data.materials['skin_face']); smooth(e); ears.append(e)
+        for d in e.data.uv_layers[0].data: d.uv = (0.02, 0.98)
     return head, face, ears

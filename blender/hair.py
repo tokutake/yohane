@@ -38,7 +38,7 @@ class StrandBuilder:
             if twist:
                 a = twist * t
                 side, out = side * math.cos(a) + out * math.sin(a), out * math.cos(a) - side * math.sin(a)
-            w = width * (1 - t ** 2.2 * (1 - tip)) * (0.85 + 0.15 * math.sin(math.pi * min(1, t * 3)))
+            w = width * max(0.12, 1 - t ** 2.2 * (1 - tip)) * (0.85 + 0.15 * math.sin(math.pi * min(1, t * 3)))
             th = thick * (1 - 0.7 * t)
             for j in range(ring):
                 a = 2 * math.pi * j / ring
