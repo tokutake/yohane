@@ -1,0 +1,24 @@
+{
+  "name": "yohane",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "export": "node export-glb.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tokutake/yohane.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/tokutake/yohane/issues"
+  },
+  "homepage": "https://github.com/tokutake/yohane#readme",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "type": "module"
+}

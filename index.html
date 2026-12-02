@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street Girl 3D</title>
+<style>
+  :root { --bg: #e9e6f0; --bg2: #cfcadb; --fg: #2a2633; --accent: #7a4fd8; --panel: rgba(255,255,255,.72); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1c1a22; --bg2: #2c2838; --fg: #ece9f3; --panel: rgba(30,28,38,.72); } }
+  :root[data-theme="dark"] { --bg: #1c1a22; --bg2: #2c2838; --fg: #ece9f3; --panel: rgba(30,28,38,.72); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 35%, var(--bg), var(--bg2)); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+  canvas { display: block; }
+  .ui { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .ui button { border: 0; border-radius: 999px; padding: 8px 14px; background: var(--panel); color: var(--fg); backdrop-filter: blur(6px); cursor: pointer; font: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .ui button.on, .ui button:hover { background: var(--accent); color: #fff; }
+  .title { position: fixed; top: 16px; left: 16px; font-weight: 700; letter-spacing: .04em; }
+  .title small { display: block; font-weight: 400; opacity: .7; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="title">3D CHARACTER<small>Stylish · Street · Cool · Modern</small></div>
+<div class="ui">
+  <button data-view="front">FRONT</button>
+  <button data-view="side">SIDE</button>
+  <button data-view="back">BACK</button>
+  <button data-view="face">FACE</button>
+  <button id="spin">回転</button>
+  <button id="export">GLB保存</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { buildCharacter } from './character.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 50);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 0.4; controls.maxDistance = 8;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a8d8, 1.3));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(1.5, 3, 2.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xc9b6ff, 1.4); rim.position.set(-2, 2, -2.5); scene.add(rim);
+
+const character = buildCharacter();
+character.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+scene.add(character);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 64), new THREE.ShadowMaterial({ opacity: 0.18 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const views = {
+  front: [[0, 0.9, 4.2], [0, 0.82, 0]],
+  side: [[4.2, 0.9, 0], [0, 0.82, 0]],
+  back: [[0, 0.9, -4.2], [0, 0.82, 0]],
+  face: [[0.25, 1.5, 0.9], [0, 1.44, 0]],
+};
+function setView(name) {
+  const [p, t] = views[name];
+  camera.position.set(...p); controls.target.set(...t); controls.update();
+  document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === name));
+}
+const q = new URLSearchParams(location.search);
+setView(q.get('view') || 'front');
+document.querySelectorAll('[data-view]').forEach((b) => b.onclick = () => setView(b.dataset.view));
+const spinBtn = document.getElementById('spin');
+spinBtn.onclick = () => { controls.autoRotate = !controls.autoRotate; spinBtn.classList.toggle('on', controls.autoRotate); };
+controls.autoRotateSpeed = 2;
+
+document.getElementById('export').onclick = () => {
+  new GLTFExporter().parse(character, (glb) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    a.download = 'character.glb'; a.click();
+  }, console.error, { binary: true });
+};
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+// gentle idle breathing
+const body = character;
+renderer.setAnimationLoop((t) => {
+  body.position.y = Math.sin(t / 900) * 0.002;
+  controls.update();
+  renderer.render(scene, camera);
+});
+window.__ready = true;
+</script>
+</body>
+</html>
