@@ -76,9 +76,7 @@ def build():
         o = bpy.context.active_object; o.name = name; o.data.name = name
         return o
     face_obj = join([face], 'Face')
-    import os
-    hp = [x for x in (strands, scalp, hshell) if x.name not in os.environ.get('HIDE', '').split(',')]
-    hair_obj = join(hp, 'Hair')
+    hair_obj = join([strands, scalp, hshell], 'Hair')
     if not b.data.uv_layers:
         uvb = b.data.uv_layers.new(name='UVMap')
         for d in uvb.data: d.uv = (0.5, 0.5)

@@ -210,6 +210,48 @@ def jacket_image():
     img[S & (np.abs(v - 0.895) < 0.002) & ((xx % 10) < 5)] = [0.4, 0.38, 0.45]
     # soft fold shading baked into the sleeves
     img[S] *= (0.94 + 0.06 * np.sin(v[S] * 38))[..., None]
+    # ---- painted creases (anime-style: dark fold line + light ridge beside it)
+    def crease(x0, y0, x1, y1, w=3.0, k=0.45, hl=0.6):
+        x0, x1 = x0 * W, x1 * W; y0, y1 = (1 - y0) * H, (1 - y1) * H
+        pad = int(4 * w) + 2
+        xa, xb = int(max(0, min(x0, x1) - pad)), int(min(W, max(x0, x1) + pad))
+        ya, yb = int(max(0, min(y0, y1) - pad)), int(min(H, max(y0, y1) + pad))
+        if xa >= xb or ya >= yb: return
+        Y, X = np.mgrid[ya:yb, xa:xb].astype(float)
+        dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy + 1e-9
+        t = np.clip(((X - x0) * dx + (Y - y0) * dy) / L2, 0, 1)
+        px, py = x0 + t * dx - X, y0 + t * dy - Y
+        side = np.sign(px * dy - py * dx)
+        d = np.sqrt(px * px + py * py)
+        fade = np.sin(np.pi * t) ** 0.6                    # strokes taper at both ends
+        dark = np.exp(-(d / w) ** 2) * fade * k
+        light = np.exp(-((d - 2.2 * w) / (1.4 * w)) ** 2) * fade * hl * (side > 0)
+        reg = img[ya:yb, xa:xb]
+        reg *= (1 - dark)[..., None]
+        reg += (np.array([0.36, 0.33, 0.47]) - reg) * light[..., None]
+    cr = np.random.default_rng(17)
+    # body: drape folds falling from the chest / shoulder blades to the hem
+    for c in (0.07, 0.2, 0.3, 0.44, 0.56, 0.7, 0.8, 0.93):
+        top = 0.55 + cr.uniform(-0.1, 0.12)
+        crease(c * 0.5, top, (c + cr.uniform(-0.03, 0.03)) * 0.5, 0.13, w=2.6, k=0.38)
+    # armpit folds pulling diagonally toward the sleeves
+    for c, sgn in ((0.25, -1), (0.75, 1)):
+        for k2 in range(3):
+            crease(c * 0.5, 0.72 - k2 * 0.07, (c + sgn * 0.07) * 0.5, 0.9 - k2 * 0.05, w=2.4, k=0.4)
+    # bunching just above the rib hem
+    for c in np.linspace(0.03, 0.97, 22):
+        crease(c * 0.5, 0.115, (c + cr.uniform(-0.012, 0.012)) * 0.5, 0.17 + cr.uniform(0, 0.04), w=1.8, k=0.35, hl=0.4)
+    # sleeves: zig-zag accordion folds above the cuff and at the elbow
+    for v0, v1, n in ((0.7, 0.89, 4), (0.4, 0.52, 2)):
+        for r in range(n):
+            vv = v0 + (v1 - v0) * (r + 0.5) / n
+            for q in range(6):
+                ua = 0.5 + 0.5 * q / 6; ub = 0.5 + 0.5 * (q + 1) / 6
+                off = 0.012 * (1 if q % 2 else -1)
+                crease(ua + 0.01, vv - off, ub - 0.01, vv + off, w=2.2, k=0.42)
+    # shoulder pull folds (sleeve top, near the cap of the arm)
+    for q in range(5):
+        crease(0.5 + 0.1 * q + 0.03, 0.08, 0.5 + 0.1 * q + 0.06, 0.28, w=2.4, k=0.35)
     return make_image('jacket_tex', np.clip(img, 0, 1))
 
 def _grid(verts, uvs, rows, cols, faces, flip=False):

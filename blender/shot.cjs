@@ -11,7 +11,7 @@ const presets = {
 };
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
-  const p = await b.newPage({ viewport: { width: 600, height: 800 } });
+  const p = await b.newPage({ viewport: { width: +(process.env.W || 600), height: +(process.env.H || 800) }, deviceScaleFactor: +(process.env.DPR || 1) });
   p.on('console', (m) => !/GL Driver/.test(m.text()) && console.log('console:', m.text()));
   p.on('pageerror', (e) => console.log('err:', e.message));
   await p.route('**/*', (r) => {

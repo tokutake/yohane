@@ -151,8 +151,7 @@ def build_hair(head_obj, seed=11):
         K = 8
         sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.007, n=18, taper=0.66, tip=-0.04, layer=lay)
         # two narrower sub-locks start behind the main lock and fan out -> split tips
-        import os
-        for off, lf in (((-0.3, 0.9), (0.3, 0.84)) if not os.environ.get('NOSUB') else ()):
+        for off, lf in ((-0.3, 0.9), (0.3, 0.84)):
             ts = [0.3 + 0.7 * k / 6 for k in range(7)]
             ctrl = [P(t, lf, -0.013, off * cw * (t - 0.3) / 0.7) for t in ts]
             sb.add(ctrl, width=cw * 0.55, thick=0.005, n=12, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.35)

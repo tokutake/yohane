@@ -1,0 +1,75 @@
+# Street Girl — VRM 1.0 アバター
+
+![turnaround](docs/images/turnaround.png)
+
+オーバーサイズのジャケット、キャップ、腰まであるラベンダー色の髪、厚底スニーカーのキャラクター。
+Blender の Python スクリプトだけで生成しています（手作業のモデリングなし）。
+そのため、スクリプトを実行すれば同じモデルを何度でも作り直せます。
+
+## 仕様
+
+| 項目 | 値 |
+|---|---|
+| 形式 | VRM 1.0（`character.vrm`）、glTF 2.0 バイナリ（`character_blender.glb`） |
+| 身長 | 1.58 m（足元 y=0、+Z が正面、Tポーズ） |
+| ポリゴン | 65,256 三角形 |
+| メッシュ / マテリアル | 4 / 4（Body・Face・Hair・Outfit、各1マテリアルにアトラス化） |
+| テクスチャ | 2048²（衣装）、1024²（肌）、512²（顔パーツ）、512²（髪） |
+| シェーダー | MToon（VRMC_materials_mtoon）、輪郭線はワールド座標指定 |
+| ボーン | 96（ヒューマノイド 52 + 髪・ストラップの揺れ物） |
+| 揺れ物 | 16 グループ / 60 ジョイント、コライダー 9（頭・首・胸・腰・上腕・太もも） |
+| 表情 | 17 プリセット＋neutral：happy, angry, sad, relaxed, surprised, aa, ih, ou, ee, oh, blink, blinkLeft, blinkRight, lookUp/Down/Left/Right |
+| 視線 | 表情方式（lookAt type = expression） |
+| ファイルサイズ | VRM 約 4.6 MB |
+
+![expressions](docs/images/expressions.png)
+![poses](docs/images/poses.png)
+
+## ファイル
+
+| パス | 内容 |
+|---|---|
+| `character.vrm` | 納品用 VRM 1.0 |
+| `character_blender.glb` | VRM 化する前の glTF（他ツール向け） |
+| `blender/build.py` | モデル生成の入口（体・頭・髪・服・小物・リグ・アトラス化・GLB 出力） |
+| `blender/vrm_export.py` | GLB → VRM 1.0 変換（ヒューマノイド、表情、揺れ物、MToon、メタ情報） |
+| `blender/qa_check.mjs` | 技術仕様の自動チェック（glTF Validator ほか 15 項目） |
+| `blender/shot.cjs`, `blender/vrm_viewer.html` | three-vrm で表示・ポーズ・表情を確認するためのレンダリング |
+| `blender/promo.py` | 宣伝用画像の組み立て |
+| `docs/quality-checklist.md` | 商用品質チェックリストと判定結果 |
+| `docs/vroid-guide.md` | VRoid Studio で作る場合の手順（比較用） |
+
+## 作り直し方
+
+```bash
+pip install bpy==5.3.0 numpy pillow
+```
+
+```bash
+npm install
+```
+
+```bash
+npm run build:blender
+```
+
+```bash
+node blender/qa_check.mjs character.vrm
+```
+
+確認用の画像を出すには（Chromium と Playwright が必要）:
+
+```bash
+node blender/shot.cjs character.vrm out front q back face "face:expr=happy" "q:test=sit"
+```
+
+## 利用条件（VRM メタ、現在は仮の設定）
+
+アバターの使用は作者のみ、商用は個人の非営利まで、再配布と改変は禁止、クレジット表記が必要です。
+これは仮の設定です。販売・配布の前に、オーナーが `blender/vrm_export.py` の `meta` を決めてください。
+
+## 未確認・オーナーに引き継ぐ項目
+
+- Unity（UniVRM）と VRChat での読み込み・表情・揺れの確認（手順は `docs/quality-checklist.md` の A10）。
+- 利用規約の決定（D3）と、参考画像のデザインの権利確認（D4）。
+- 見た目（C 項目）の最終確認。判定はこちらがレンダリング画像で行ったため。
