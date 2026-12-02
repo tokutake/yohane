@@ -22,5 +22,8 @@
     "@pixiv/three-vrm": "^3.5.5",
     "three": "^0.170.0"
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "gltf-validator": "^2.0.0-dev.3.10"
+  }
 }
