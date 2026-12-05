@@ -17,7 +17,8 @@ def build_head_mesh():
         x, y, z = v.co
         if z < 0:
             k = (-z / 0.1) ** 2.0
-            x *= 1 - 0.30 * k
+            rj = max(0.0, (-z - 0.01) / 0.09)
+            x *= 1 - 0.6 * rj ** 1.3          # slim V-shaped jaw (reference: pointed chin)
             if y < 0:
                 y *= 1 + 0.06 * k     # chin forward
             else:
@@ -44,8 +45,8 @@ class Projector:
         return loc + n * off
 
 # ---------------- 2D facial part generators (x: +left, z: up, relative to HC) ----------------
-EYE_C = (0.040, -0.018)
-EYE_SX, EYE_SZ = 0.84, 0.74
+EYE_C = (0.040, -0.031)
+EYE_SX, EYE_SZ = 0.98, 1.0
 
 def lid_curves(p, s):
     """upper/lower lid z(x) for eye on side s given params"""
@@ -58,19 +59,20 @@ def lid_curves(p, s):
     sad = p.get('sad', 0.0)
     x_in, x_out = cx - 0.021 * s, cx + 0.024 * s
     def upper(t):  # t 0 inner -> 1 outer
-        top = 0.019 + 0.004 * wide
-        base = cz - 0.002
-        h = top * math.sin(math.pi * (0.05 + 0.9 * t)) ** 0.6 + 0.004 * t  # outer corner higher
+        top = 0.0098 + 0.008 * wide
+        base = cz - 0.001
+        # flat, heavy lid (cool half-lidded look); outer end droops a little
+        h = top * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.35 + 0.0015 * t - 0.0025 * t ** 4
         # angry: inner corner lowered (slanted), sad: outer lowered
         h -= angry * 0.008 * (1 - t) + sad * 0.006 * t
         open_h = base + h * open_
-        closed = base - 0.012 + 0.004 * math.sin(math.pi * t) * -1  # gentle U
-        happy_h = base - 0.008 + 0.008 * math.sin(math.pi * t)       # ^ arc
+        closed = base - 0.007 - 0.003 * math.sin(math.pi * t)       # gentle U
+        happy_h = base - 0.006 + 0.007 * math.sin(math.pi * t)       # ^ arc
         z = open_h * 1 + 0 if open_ >= 1 else closed + (open_h - closed) * open_
         z = z * (1 - happy) + happy_h * happy
         return z
     def lower(t):
-        l = cz - 0.003 + 0.008 * t - (0.016 + 0.002 * wide) * math.sin(math.pi * t) ** 0.6
+        l = cz - 0.002 + 0.004 * t - (0.0085 + 0.004 * wide) * math.sin(math.pi * t) ** 0.8
         # happy / fully closed: lower lid meets the closed upper lid
         return l * (1 - happy) + (upper(t) - 0.0006) * happy
     return x_in, x_out, upper, lower
@@ -98,10 +100,10 @@ def upper_lash_2d(p, s):
     for i in range(N_LID):
         t = i / (N_LID - 1)
         pts.append((x_in + (x_out - x_in) * t, up(t) + 0.0015))
-        ws.append(0.0012 + 0.0042 * math.sin(math.pi * min(1, t * 1.15)) ** 0.5 if t < 0.87 else 0.0032 * (1 - (t - 0.87) / 0.13) + 0.0008)
+        ws.append(0.0016 + 0.0042 * math.sin(math.pi * min(1, t * 1.1)) ** 0.4 if t < 0.87 else 0.0036 * (1 - (t - 0.87) / 0.13) + 0.001)
     # wing tip continuing outward/up
     wo = min(1.0, p.get('open', 1.0) * p.get('open_' + ('L' if s > 0 else 'R'), 1.0)) * (1 - p.get('happy', 0))
-    pts += [(x_out + 0.004 * s, up(1) + 0.004 * wo - 0.002 * (1 - wo)), (x_out + 0.007 * s, up(1) + 0.007 * wo - 0.003 * (1 - wo))]
+    pts += [(x_out + 0.004 * s, up(1) + 0.0015 * wo - 0.002 * (1 - wo)), (x_out + 0.008 * s, up(1) + 0.0025 * wo - 0.003 * (1 - wo))]
     ws += [0.0016, 0.0004]
     return strip(pts, ws)
 
@@ -134,8 +136,8 @@ IR = 14
 def iris_2d(p, s):
     x_in, x_out, up, lo = lid_curves(p, s)
     cx = (EYE_C[0] + 0.0005) * s + p.get('look_x', 0) * 0.006
-    cz = EYE_C[1] - 0.0005 + p.get('look_y', 0) * 0.004
-    rx, rz = 0.0158, 0.0205
+    cz = EYE_C[1] + 0.0015 + p.get('look_y', 0) * 0.003
+    rx, rz = 0.0118, 0.013
     sc = 1 - 0.18 * p.get('wide', 0)
     out = []
     for i in range(IR):
@@ -153,23 +155,31 @@ def iris_2d(p, s):
             out.append((x, z))
     return out
 
+def iris_uv(p, s):
+    """texture coords of the (lid-clipped) iris grid: the image is cut by the
+    lids instead of being squashed into the opening."""
+    cx = (EYE_C[0] + 0.0005) * s + p.get('look_x', 0) * 0.006
+    cz = EYE_C[1] + 0.0015 + p.get('look_y', 0) * 0.003
+    rx, rz = 0.0118, 0.013
+    return [((x - cx) / (2 * rx) + 0.5, (z - cz) / (2 * rz) + 0.5) for x, z in iris_2d(p, s)]
+
 def brow_2d(p, s):
     pts, ws = [], []
     ang, sad = p.get('angry', 0), p.get('sad', 0)
     for i in range(9):
         t = i / 8
         x = (0.02 + 0.042 * t) * s
-        z = 0.021 + 0.005 * math.sin(math.pi * t * 0.9) - 0.004 * t
+        z = 0.004 + 0.003 * math.sin(math.pi * t * 0.9) - 0.002 * t
         z += ang * (-0.006 * (1 - t)) + sad * (0.006 * (1 - t) - 0.002 * t) + p.get('wide', 0) * 0.005
-        pts.append((x, z)); ws.append(0.0028 * math.sin(math.pi * (0.15 + 0.8 * t)) + 0.0006)
+        pts.append((x, z)); ws.append(0.0016 * math.sin(math.pi * (0.15 + 0.8 * t)) + 0.0004)
     return strip(pts, ws)
 
 def mouth_2d(p):
     """outer lip line + inner mouth (grid). returns (line_pts, inner_pts)"""
-    w = 0.0085 + 0.004 * p.get('ee', 0) + 0.002 * p.get('happy', 0) + 0.003 * p.get('ih', 0) - 0.004 * p.get('ou', 0) - 0.002 * p.get('oh', 0)
+    w = 0.0068 + 0.004 * p.get('ee', 0) + 0.002 * p.get('happy', 0) + 0.003 * p.get('ih', 0) - 0.004 * p.get('ou', 0) - 0.002 * p.get('oh', 0)
     h = 0.012 * p.get('aa', 0) + 0.004 * p.get('ih', 0) + 0.006 * p.get('ou', 0) + 0.004 * p.get('ee', 0) + 0.009 * p.get('oh', 0) + 0.006 * p.get('happy', 0) + 0.009 * p.get('surprised', 0)
-    smile = 0.004 * p.get('happy', 0) + 0.002 * p.get('relaxed', 0) - 0.003 * p.get('sad', 0) - 0.002 * p.get('angry', 0) + 0.0015
-    cz = -0.062
+    smile = 0.004 * p.get('happy', 0) + 0.002 * p.get('relaxed', 0) - 0.003 * p.get('sad', 0) - 0.002 * p.get('angry', 0) + 0.0006
+    cz = -0.074
     n = 11
     line, ws = [], []
     for i in range(n):
@@ -186,7 +196,7 @@ def mouth_2d(p):
     return strip(line, ws), inner
 
 def nose_2d(p):
-    return strip([(0.001, -0.036), (0.0, -0.039), (-0.0015, -0.0405)], [0.0008, 0.0012, 0.0006])
+    return strip([(0.001, -0.047), (0.0, -0.050), (-0.0015, -0.0515)], [0.0008, 0.0012, 0.0006])
 
 # ---------------- textures ----------------
 def iris_image():
@@ -194,7 +204,7 @@ def iris_image():
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
     u = (xx + 0.5) / S * 2 - 1; v = 1 - (yy + 0.5) / S * 2   # v up
     r = np.sqrt(u * u + v * v)
-    top = np.array([0.20, 0.10, 0.42]); bot = np.array([0.72, 0.55, 0.98]); mid = np.array([0.48, 0.30, 0.82])
+    top = np.array([0.10, 0.10, 0.24]); bot = np.array([0.52, 0.58, 0.86]); mid = np.array([0.28, 0.30, 0.58])
     t = np.clip((v + 1) / 2, 0, 1)[..., None]
     col = bot * (1 - t) ** 1.2 + mid * 0 + top * t ** 0.8
     col = col * 0.8 + mid * 0.2
@@ -203,16 +213,16 @@ def iris_image():
     col *= (0.92 + 0.08 * np.sin(ang * 22))[..., None]
     # dark rim
     rim = np.clip((r - 0.82) / 0.1, 0, 1)[..., None]
-    col = col * (1 - rim) + np.array([0.13, 0.06, 0.28]) * rim
+    col = col * (1 - rim) + np.array([0.12, 0.11, 0.25]) * rim
     # pupil
     pr = np.sqrt((u / 0.36) ** 2 + ((v - 0.05) / 0.48) ** 2)
     pm = np.clip((1.05 - pr) / 0.1, 0, 1)[..., None]
-    col = col * (1 - pm) + np.array([0.09, 0.03, 0.2]) * pm
+    col = col * (1 - pm) + np.array([0.08, 0.07, 0.18]) * pm
     # lower glow ring
     g = np.exp(-((np.sqrt(u * u + (v + 0.15) ** 2) - 0.55) ** 2) / 0.01) * (v < -0.2)
     col += (np.array([0.35, 0.25, 0.45]) * g[..., None])
     # highlights
-    for (hx, hy, hr, a) in [(-0.35, 0.42, 0.26, 1.0), (0.38, -0.45, 0.12, 0.95), (0.18, 0.5, 0.07, 0.8)]:
+    for (hx, hy, hr, a) in [(-0.3, 0.3, 0.16, 0.95), (0.36, -0.42, 0.08, 0.7)]:
         d = np.sqrt((u - hx) ** 2 + (v - hy) ** 2)
         m = np.clip((hr - d) / 0.03, 0, 1)[..., None] * a
         col = col * (1 - m) + 1.0 * m
@@ -229,11 +239,11 @@ def head_skin_image():
     skin = np.array(srgb_to_lin(0xf7e4dc)) ** (1 / 2.2)
     col = np.ones((S, S, 3)) * skin
     for s in (1, -1):
-        d = ((x - 0.05 * s) / 0.02) ** 2 + ((z + 0.038) / 0.009) ** 2
-        b = np.exp(-d * 1.2)[..., None] * 0.55
+        d = ((x - 0.05 * s) / 0.02) ** 2 + ((z + 0.05) / 0.009) ** 2
+        b = np.exp(-d * 1.2)[..., None] * 0.14
         col = col * (1 - b) + np.array([0.96, 0.66, 0.7]) * b
         # blush hatch lines
-        for k in range(3):
+        for k in range(0):
             lx = 0.04 * s + k * 0.008 * s
             dline = np.abs((x - lx) + (z + 0.038) * 0.45 * s)
             m = (dline < 0.0008) & (np.abs(z + 0.038) < 0.004)
@@ -285,7 +295,7 @@ def build_face(head):
         'white': material('eye_white', 0xfbfaff, 0.4),
         'iris': material('eye_iris', 0xffffff, 0.3, image=iris_image()),
         'lash': material('eye_lash', 0x2a1f38, 0.6),
-        'llash': material('eye_lash_lower', 0x6a5288, 0.6),
+        'llash': material('eye_lash_lower', 0x8a7a9e, 0.6),
         'brow': material('brow', 0x8f86a8, 0.7),
         'mouthLine': material('mouth_line', 0x9c4a5a, 0.6),
         'mouthIn': material('mouth_inner', 0x7a2f3f, 0.8),
@@ -303,8 +313,7 @@ def build_face(head):
         for f in fs:
             faces.append(tuple(o + i for i in f)); mats.append(mat_list.index(m))
         if k.startswith('iris'):
-            n = IR
-            uv = [(i / (n - 1), j / (n - 1)) for i in range(n) for j in range(n)]
+            uv = iris_uv({}, 1 if k.endswith('L') else -1)
         else:
             uv = [(0.5, 0.5)] * len(pts)
         uvs.append(uv); order.append(k)

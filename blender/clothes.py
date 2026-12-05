@@ -419,3 +419,27 @@ def build_straps(M):
             select_only(ob); bpy.ops.object.transform_apply(rotation=True)
         out += [st, bk]
     return out
+
+def build_choker(body):
+    """black choker band fitted to the neck, with a small silver ring at the front."""
+    from accessories import grid_mesh
+    z = 1.355; cy = 0.01
+    R = []
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        d = Vector((math.sin(a), math.cos(a), 0))
+        ok, loc, n, _i = body.ray_cast(Vector((0, cy, z)) + d * 0.3, -d)
+        R.append((loc - Vector((0, cy, z))).length if ok else 0.035)
+    def fn(u, v):
+        a = 2 * math.pi * u
+        k = u * 24; i0 = int(k) % 24; f = k - int(k)
+        r = R[i0] * (1 - f) + R[(i0 + 1) % 24] * f + 0.0035
+        ang = 2 * math.pi * v
+        rr = r + 0.0025 * math.cos(ang)
+        return Vector((math.sin(a) * rr, cy + math.cos(a) * rr, z + 0.007 * math.sin(ang)))
+    ch = grid_mesh('Choker', fn, 48, 6, closed_u=True)
+    set_mat(ch, material('choker', 0x16141c, 0.5))
+    ok, loc, n, _i = body.ray_cast(Vector((0, -0.3, z - 0.012)), Vector((0, 1, 0)))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.006, minor_radius=0.0013, location=(0, (loc.y if ok else -0.03) - 0.006, z - 0.012), rotation=(math.pi / 2, 0, 0))
+    ring = bpy.context.active_object; ring.name = 'ChokerRing'; set_mat(ring, material('silver', 0xc9c6d2, 0.3, 0.8))
+    return [ch, ring]

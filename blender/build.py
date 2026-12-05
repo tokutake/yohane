@@ -26,6 +26,7 @@ def build():
     socks = clothes.build_socks(b, M); garter = clothes.build_garter(b, M); bandage = clothes.build_bandage(b, M)
     jacket = clothes.build_jacket(M); hood = clothes.build_hood(M, b, jacket); strings = clothes.build_drawstrings(M)
     straps = clothes.build_straps(M)
+    choker = clothes.build_choker(b)
     cap = acc.build_cap(); phones = acc.build_headphones()
     acc.tuck_hair_under_cap(strands); acc.tuck_hair_under_cap(scalp, 0.008)
     # the hood is an open shell: drape against a closed hull of it so hair lies on top
@@ -63,6 +64,8 @@ def build():
         rigmod.add_armature_mod(o, rig); rigmod.set_weights(o, lambda p: {'Hips': 1.0})
     for o in phones + [hood] + strings:
         rigmod.add_armature_mod(o, rig); rigmod.set_weights(o, lambda p: {'UpperChest': 1.0})
+    for o in choker:
+        rigmod.add_armature_mod(o, rig); rigmod.set_weights(o, lambda p: {'Neck': 1.0})
     for sd, objs in shoes.items():
         bn = 'LeftFoot' if sd > 0 else 'RightFoot'
         for o in objs:
@@ -90,7 +93,7 @@ def build():
         uvb = b.data.uv_layers.new(name='UVMap')
         for d in uvb.data: d.uv = (0.5, 0.5)
     body_obj = join([b, h] + ears, 'Body')
-    outfit = join([top, shorts, socks, jacket, hood] + belt + garter + bandage + strings + straps + cap + phones + shoes[1] + shoes[-1], 'Outfit')
+    outfit = join([top, shorts, socks, jacket, hood] + belt + garter + bandage + strings + straps + cap + phones + choker + shoes[1] + shoes[-1], 'Outfit')
     for o in (face_obj, hair_obj, body_obj, outfit):
         # keep 4 strongest influences, normalised (game engines expect <=4)
         select_only(o)

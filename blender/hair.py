@@ -81,7 +81,7 @@ class StrandBuilder:
 def hair_image():
     W, H = 64, 512
     v = np.linspace(1, 0, H)[:, None]          # 1 = root (top of image)
-    root = np.array([0.85, 0.84, 0.89]); mid = np.array([0.79, 0.78, 0.86]); tip = np.array([0.70, 0.62, 0.93])   # silver grey -> lavender tips
+    root = np.array([0.74, 0.72, 0.84]); mid = np.array([0.71, 0.68, 0.85]); tip = np.array([0.66, 0.58, 0.9])   # silver grey -> lavender tips
     t = 1 - v
     col = np.where(t[..., None] < 0.6, root + (mid - root) * (t[..., None] / 0.6), mid + (tip - mid) * ((t[..., None] - 0.6) / 0.4))
     col = np.repeat(col, W, axis=1)
@@ -162,24 +162,56 @@ def build_hair(head_obj, seed=11):
             ts = [0.42 + 0.58 * k / 6 for k in range(7)]
             ctrl = [P(t, lf, -0.02, off * cw * (t - 0.42) / 0.58) for t in ts]
             sb.add(ctrl, width=cw * 0.55, thick=0.005, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.6)
-    # ---- side locks falling in front of the shoulders ----
+    # ---- face-framing locks: from the temples down over the cheek edges and
+    # jaw, then on down in front of the shoulders (reference front view) ----
+    from head import Projector
+    proj = Projector(head_obj)
+    def surf(x, z, off, fallback_y=-0.035):
+        q = proj(x, z, off)
+        if q.y > H.y + 0.04 or abs(q.x - x) > 0.03:       # missed the face -> free point
+            return Vector((x, H.y + fallback_y, H.z + z))
+        return q
     for s in (1, -1):
         for k in range(3):
-            o = k * 0.014
-            ctrl = [H + Vector((s * (0.065 + o * 0.3), -0.02 + o * 0.6, 0.06)),
-                    H + Vector((s * (0.098 + o * 0.6), -0.045 + o, -0.03)),
-                    H + Vector((s * (0.112 + o), -0.05 + o * 0.6, -0.12)),
-                    H + Vector((s * (0.137 + o), -0.07 + o * 0.4, -0.22)),
-                    H + Vector((s * (0.152 + o) + math.sin(k) * 0.01, -0.1 + o * 0.3, -0.33)),
-                    H + Vector((s * (0.152 + o), -0.11, -0.42 - k * 0.04))]
-            sb.add(ctrl, width=0.05 - k * 0.006, thick=0.016, n=20, axis=Vector((s * 0.02, H.y, 0)), taper=0.5)
-    # ---- bangs: wide overlapping locks, pointed tips ----
-    bang = [(-0.07, -0.035, 0.05), (-0.05, -0.014, 0.05), (-0.026, -0.024, 0.052), (-0.004, -0.006, 0.05),
-            (0.018, -0.022, 0.052), (0.04, -0.01, 0.05), (0.062, -0.026, 0.05), (0.08, -0.05, 0.04), (-0.085, -0.055, 0.04)]
-    for i, (x, tipz, w) in enumerate(bang):
-        ctrl = [H + Vector((x * 0.3, 0.0, 0.1)), H + Vector((x * 0.75, -0.07, 0.085)),
-                H + Vector((x * 1.0, -0.1, 0.045)), H + Vector((x * 1.08 + (0.005 if i % 2 else -0.005), -0.104 + abs(x) * 0.28, tipz))]
-        sb.add(ctrl, width=w, thick=0.012, n=14, axis=Vector((0, H.y + 0.05, 0)), taper=0.62)
+            o = k * 0.011
+            ctrl = [H + Vector((s * (0.05 + o * 0.5), -0.03, 0.075)),
+                    surf(s * (0.068 + o * 0.6), 0.02, 0.012 + o * 0.6),
+                    surf(s * (0.07 + o * 0.7), -0.03, 0.012 + o * 0.6),
+                    H + Vector((s * (0.066 + o * 0.9), -0.055 + o * 0.5, -0.085)),
+                    H + Vector((s * (0.085 + o * 1.1) + math.sin(k * 1.7) * 0.006, -0.065 + o * 0.5, -0.17)),
+                    H + Vector((s * (0.11 + o * 1.2), -0.085 + o * 0.3, -0.27)),
+                    H + Vector((s * (0.13 + o), -0.1, -0.37 - k * 0.035))]
+            sb.add(ctrl, width=0.034 - k * 0.004, thick=0.012, n=22, axis=Vector((s * 0.02, H.y, 0)), taper=0.55)
+    # ---- side curtains: volume around the face below the cap (temples/ears) ----
+    for s in (1, -1):
+        for k, ph in enumerate((1.1, 1.3, 1.5, 1.7)):
+            phi = ph * s
+            sx_, sy_ = math.sin(phi), math.cos(phi)
+            th = math.atan2(sx_, -sy_)
+            R = 1 / math.sqrt((sx_ / CAP_A) ** 2 + (sy_ / CAP_B) ** 2)
+            z0 = H.z + cap_rim_z(th) + 0.01
+            ctrl = []
+            for t in (0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.0):
+                z = z0 - (z0 - (H.z - 0.36 - 0.03 * k)) * t
+                r = R * 0.85 + 0.035 * min(1, t / 0.3) + 0.025 * t + 0.012 * math.sin(t * 7 + k * 1.3) * t
+                sway = 0.014 * math.sin(t * 6 + k) * t
+                ctrl.append(Vector((H.x + sx_ * r + sway * sy_, H.y + sy_ * r - sway * sx_, z)))
+            sb.add(ctrl, width=0.05, thick=0.008, n=20, taper=0.6, tip=-0.04, layer=0.5)
+    # ---- bangs: a covering layer down to the brows/lids plus finer strands of
+    # varied length on top (some fall between the eyes, as in the reference) ----
+    def bang(x, tipz, w, off, thick, taper, sway=0.0, tip=0.0):
+        ctrl = [H + Vector((x * 0.3, 0.0, 0.1)), H + Vector((x * 0.7, -0.07, 0.088)),
+                surf(x * 0.95, 0.05, off), surf(x * 1.0 + sway * 0.4, 0.02, off),
+                surf(x * 1.04 + sway, tipz, off + 0.002)]
+        sb.add(ctrl, width=w, thick=thick, n=18, axis=Vector((0, H.y + 0.05, 0)), taper=taper, tip=tip)
+    for x, tz in ((-0.075, -0.024), (-0.052, -0.012), (-0.028, -0.008), (-0.004, -0.006), (0.02, -0.009), (0.044, -0.012), (0.068, -0.022)):
+        bang(x, tz, 0.042, 0.011, 0.007, 0.86, tip=0.2)
+    fine = [(-0.083, -0.058, 0.022, -0.004), (-0.064, -0.025, 0.024, 0.0), (-0.045, -0.02, 0.02, 0.002),
+            (-0.03, -0.017, 0.022, 0.0), (-0.014, -0.05, 0.016, 0.004), (0.0, -0.023, 0.024, 0.0),
+            (0.012, -0.045, 0.016, -0.004), (0.028, -0.015, 0.022, 0.0), (0.045, -0.02, 0.02, -0.002),
+            (0.061, -0.027, 0.024, 0.0), (0.08, -0.053, 0.022, 0.004)]
+    for x, tz, w, sw in fine:
+        bang(x, tz, w * 1.25, 0.017, 0.006, 0.78, sw)
     # ---- inner back shell: hides gaps between strands ----
     rows, cols = 26, 30
     for i in range(rows + 1):
