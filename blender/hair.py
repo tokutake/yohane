@@ -77,9 +77,9 @@ class StrandBuilder:
 def hair_image():
     W, H = 64, 512
     v = np.linspace(1, 0, H)[:, None]          # 1 = root (top of image)
-    root = np.array([0.86, 0.84, 0.90]); mid = np.array([0.80, 0.76, 0.92]); tip = np.array([0.64, 0.52, 0.93])
+    root = np.array([0.85, 0.84, 0.89]); mid = np.array([0.79, 0.78, 0.86]); tip = np.array([0.70, 0.62, 0.93])   # silver grey -> lavender tips
     t = 1 - v
-    col = np.where(t[..., None] < 0.45, root + (mid - root) * (t[..., None] / 0.45), mid + (tip - mid) * ((t[..., None] - 0.45) / 0.55))
+    col = np.where(t[..., None] < 0.6, root + (mid - root) * (t[..., None] / 0.6), mid + (tip - mid) * ((t[..., None] - 0.6) / 0.4))
     col = np.repeat(col, W, axis=1)
     u = np.linspace(0, 1, W)[None, :]
     # strand streaks + darker edges for definition
@@ -131,7 +131,7 @@ def build_hair(head_obj, seed=11):
         phi = (f - 0.5) * 2 * 1.5 + rnd.normal(0, 0.03)          # 0 = straight back (+y)
         sx, sy = math.sin(phi), math.cos(phi)
         lay = i % 3                     # three stacked shells: overlapping locks never share a radius
-        length = 0.6 + rnd.uniform(-0.04, 0.06) - abs(sx) * 0.07
+        length = 0.78 + rnd.uniform(-0.04, 0.06) - abs(sx) * 0.08   # to the waist
         cw = 0.085 + rnd.uniform(0, 0.02)
         th = math.atan2(sx, -sy)
         R = 1 / math.sqrt((sx / CAP_A) ** 2 + (sy / CAP_B) ** 2)
@@ -144,17 +144,19 @@ def build_hair(head_obj, seed=11):
             z = z0 - (z0 - (top_z - length * lf)) * t ** 1.05
             sm = min(1, t / 0.35); sm = sm * sm * (3 - 2 * sm)
             r = r0 + (0.05 + 0.013 * lay) * sm + dr
-            wave = math.sin(t * 6.5 + i * 0.9) * 0.012 * t
-            x = sx * r * (1.0 + 0.1 * t * abs(sx)) + (wave + spread) * sy
+            # loose waves: sideways sway plus a smaller in/out ripple, growing toward the tips
+            wave = math.sin(t * 5.0 + i * 0.9) * 0.026 * t ** 1.2
+            r += math.sin(t * 6.0 + i * 1.7) * 0.01 * t
+            x = sx * r * (1.0 + 0.2 * t * abs(sx)) + sx * 0.13 * t ** 1.3 + (wave + spread) * sy     # fans out toward the tips
             y = sy * r + 0.004 + 0.02 * t - (wave + spread) * sx * 0.6
             return Vector((H.x + x, H.y + y, z))
         K = 8
-        sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.007, n=18, taper=0.66, tip=-0.04, layer=lay)
+        sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.007, n=22, taper=0.7, tip=-0.04, layer=lay)
         # two narrower sub-locks start behind the main lock and fan out -> split tips
         for off, lf in ((-0.3, 0.9), (0.3, 0.84)):
             ts = [0.3 + 0.7 * k / 6 for k in range(7)]
             ctrl = [P(t, lf, -0.013, off * cw * (t - 0.3) / 0.7) for t in ts]
-            sb.add(ctrl, width=cw * 0.55, thick=0.005, n=12, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.35)
+            sb.add(ctrl, width=cw * 0.55, thick=0.005, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.35)
     # ---- side locks falling in front of the shoulders ----
     for s in (1, -1):
         for k in range(3):
@@ -203,7 +205,7 @@ def back_shell(mat, rnd):
     V, F, UV = [], [], []
     tips = [0.0] * (cols + 1)
     for j in range(cols + 1):
-        tips[j] = 0.5 + rnd.uniform(-0.015, 0.015)
+        tips[j] = 0.66 + rnd.uniform(-0.015, 0.015)
     for i in range(rows + 1):
         for j in range(cols + 1):
             f = j / cols

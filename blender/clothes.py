@@ -146,7 +146,8 @@ def build_belt(body, M):
 
 # ---------------- socks ----------------
 def build_socks(body, M):
-    o = region_copy(body, 'Socks', lambda c: c.z < 0.2 and abs(c.x) > 0.04, lambda co: 0.003 + (0.002 if co.z > 0.17 else 0))
+    # black crew socks, visible above the high-tops (reference: to ~0.26 m) with a ribbed top band
+    o = region_copy(body, 'Socks', lambda c: c.z < 0.27 and abs(c.x) > 0.04, lambda co: 0.003 + (0.002 if co.z > 0.235 else 0))
     set_mat(o, M['black'])
     return o
 
@@ -163,8 +164,8 @@ def build_garter(body, M):
     return [g, r, st]
 
 def build_bandage(body, M):
-    # right knee (-x), front
-    vs = [v for v in body.data.vertices if abs(v.co.z - 0.46) < 0.01 and v.co.x < 0 and v.co.y < -0.03]
+    # right shin (-x), front
+    vs = [v for v in body.data.vertices if abs(v.co.z - 0.34) < 0.012 and v.co.x < 0 and v.co.y < -0.02]   # shin, as in the reference
     v = min(vs, key=lambda v: v.co.y)
     c = v.co + v.normal * 0.0025
     b = box('Bandage', (0.036, 0.003, 0.016), tuple(c), material('bandage', 0xe8c39e, 0.9), rot=(0, 0.35, 0), bevel=0.002)
@@ -320,18 +321,21 @@ def build_jacket(M):
     return o
 
 def build_hood(M):
-    # collapsed hood lying on the upper back
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.12, location=(0, 0.135, 1.2))
+    """collapsed hood lying on the upper back (reference: large, light lavender-white,
+    showing around the hair). Back half of a squashed sphere with soft folds."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=14, radius=0.12, location=(0, 0.14, 1.215))
     o = bpy.context.active_object; o.name = 'Hood'
     bm = bmesh.new(); bm.from_mesh(o.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.02], context='VERTS')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.01], context='VERTS')
+    for v in bm.verts:
+        a = math.atan2(v.co.z, v.co.x)
+        v.co *= 1 + 0.05 * math.sin(a * 5) * max(0.0, -v.co.z / 0.12)   # folds gathering at the bottom
     bm.to_mesh(o.data); bm.free()
-    o.scale = (1.05, 0.3, 0.55)
+    o.scale = (2.05, 0.66, 0.92)
     bpy.ops.object.transform_apply(scale=True)
-    o.data.materials.append(M['black']); o.data.materials.append(M['lavender'])
+    o.data.materials.append(material("hood_outer", 0xeceaf3, 0.85)); o.data.materials.append(M['lining'])
     smooth(o)
-    solidify(o, 0.006, offset=1, mat_offset=1)
-    # flip: inside visible from the front opening -> lavender lining
+    solidify(o, 0.007, offset=1, mat_offset=1)
     return o
 
 def build_drawstrings(M):

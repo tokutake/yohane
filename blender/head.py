@@ -45,6 +45,7 @@ class Projector:
 
 # ---------------- 2D facial part generators (x: +left, z: up, relative to HC) ----------------
 EYE_C = (0.040, -0.018)
+EYE_SX, EYE_SZ = 0.84, 0.74
 
 def lid_curves(p, s):
     """upper/lower lid z(x) for eye on side s given params"""
@@ -263,11 +264,15 @@ def face_layers(p):
     """returns dict part -> (list of 2D points, faces, offset)"""
     parts = {}
     for s, tag in ((1, 'L'), (-1, 'R')):
-        parts['white' + tag] = (eye_white_2d(p, s), grid_faces(GRID, GRID), 0.0007)
-        parts['iris' + tag] = (iris_2d(p, s), grid_faces(IR, IR), 0.0011)
-        ul = upper_lash_2d(p, s); parts['ulash' + tag] = (ul, strip_faces(len(ul) // 2), 0.0016)
-        ll = lower_lash_2d(p, s); parts['llash' + tag] = (ll, strip_faces(len(ll) // 2), 0.0012)
-        br = brow_2d(p, s); parts['brow' + tag] = (br, strip_faces(len(br) // 2), 0.0012)
+        # eyes drawn at a more mature size than the generators' defaults
+        # (reference sheet: narrower, much less tall), scaled about the eye centre
+        cx, cz = EYE_C[0] * s, EYE_C[1]
+        E = lambda pts: [(cx + (x - cx) * EYE_SX, cz + (z - cz) * EYE_SZ) for x, z in pts]
+        parts['white' + tag] = (E(eye_white_2d(p, s)), grid_faces(GRID, GRID), 0.0007)
+        parts['iris' + tag] = (E(iris_2d(p, s)), grid_faces(IR, IR), 0.0011)
+        ul = E(upper_lash_2d(p, s)); parts['ulash' + tag] = (ul, strip_faces(len(ul) // 2), 0.0016)
+        ll = E(lower_lash_2d(p, s)); parts['llash' + tag] = (ll, strip_faces(len(ll) // 2), 0.0012)
+        br = E(brow_2d(p, s)); parts['brow' + tag] = (br, strip_faces(len(br) // 2), 0.0012)
     line, inner = mouth_2d(p)
     parts['mouthLine'] = (line, strip_faces(len(line) // 2), 0.0012)
     parts['mouthIn'] = (inner, grid_faces(11, 5), 0.0008)

@@ -31,7 +31,7 @@ def poly_mask(S, pts):
     return np.array(im) > 127
 
 # ---------------- cap ----------------
-CAP_A, CAP_B, CAP_TOP = 0.121, 0.128, 0.108
+CAP_A, CAP_B, CAP_TOP = 0.106, 0.113, 0.11   # snug fit (reference: cap ~11% of height wide)
 
 def cap_rim_z(th):
     return 0.004 + 0.026 * math.cos(th)   # higher at the front (forehead), lower at the back
@@ -88,7 +88,7 @@ def build_cap():
     def brim_fn(i, w):
         th = -T + 2 * T * i
         base = cap_point(th, 0.0)
-        L = 0.088 * max(0.0, math.cos(th / T * math.pi / 2)) ** 0.55 + 0.002
+        L = 0.08 * max(0.0, math.cos(th / T * math.pi / 2)) ** 0.55 + 0.002
         fwd = Vector((math.sin(th) * 0.35, -1, 0)).normalized()
         p = base + fwd * (L * w)
         p.z -= 0.012 * w * L / 0.088 + 0.03 * (th / T) ** 2 * w * (L / 0.088)
@@ -152,22 +152,25 @@ def build_headphones():
 
 # ---------------- sneakers ----------------
 def sneaker_image():
+    """black high-top with white toe cap / side panels / heel, purple only as accents
+    (reference sheet colour balance)."""
     S = 1024
     img = np.zeros((S, S, 3)); img[:] = [0.1, 0.095, 0.12]
     yy, xx = np.mgrid[0:S, 0:S]; u = xx / S; v = 1 - yy / S   # u: around (0 inner .. 1 outer via top), v: heel(0)->toe(1)
-    white = [0.94, 0.93, 0.96]; purple = [0.48, 0.31, 0.85]; grey = [0.55, 0.53, 0.6]
+    white = [0.94, 0.93, 0.96]; purple = [0.48, 0.31, 0.85]; grey = [0.55, 0.53, 0.6]; dark = [0.18, 0.17, 0.22]
     side = np.minimum(u, 1 - u)          # 0 at sole edge, 0.5 on top centreline
-    img[(v > 0.72)] = white               # toe box
-    img[(v > 0.7) & (v < 0.74)] = grey
-    img[(side < 0.17) & (v > 0.18) & (v < 0.7)] = white          # side panels low
-    img[(side < 0.2) & (side > 0.17) & (v > 0.2) & (v < 0.68)] = purple
-    # zig-zag overlay (original pattern)
-    zz = (np.abs(((v * 12) % 1) - 0.5) * 0.12 + 0.19)
+    img[(v > 0.74)] = white                                         # toe cap
+    img[(v > 0.72) & (v < 0.745)] = grey
+    img[(side < 0.1) & (v > 0.16) & (v < 0.72)] = white             # low side panels
+    img[(side < 0.115) & (side > 0.1) & (v > 0.18) & (v < 0.7)] = grey
+    zz = (np.abs(((v * 12) % 1) - 0.5) * 0.12 + 0.19)               # zig-zag overlay (original pattern)
     img[(side < zz) & (side > zz - 0.02) & (v > 0.22) & (v < 0.66)] = white
-    img[(v < 0.16) & (side < 0.3)] = purple                        # heel counter
-    img[(side > 0.44) & (v > 0.35) & (v < 0.72)] = [0.18, 0.17, 0.22]   # lace zone
-    for k in range(6):
-        vc = 0.38 + k * 0.055
+    img[(v < 0.16) & (side < 0.14)] = white                          # heel counter (low)
+    img[(v < 0.05) & (side > 0.3)] = purple                          # collar accent
+    img[(np.abs(v - 0.3) < 0.03) & (np.abs(side - 0.27) < 0.035)] = purple   # small side badge
+    img[(side > 0.44) & (v > 0.35) & (v < 0.74)] = dark              # lace zone
+    for k in range(7):
+        vc = 0.37 + k * 0.05
         img[(np.abs(v - vc) < 0.008) & (side > 0.41)] = white          # laces
     return make_image('sneaker_tex', np.clip(img, 0, 1))
 
@@ -176,8 +179,10 @@ def build_sneaker(side, ankle):
     ax, ay = ankle.x, ankle.y
     heel, toe = ay + 0.075, ay - 0.185
     mt = bpy.data.materials.get('sneaker_upper') or material('sneaker_upper', 0xffffff, 0.7, image=sneaker_image())
-    def width(t):  # t 0 heel -> 1 toe
-        return 0.036 + 0.016 * math.sin(math.pi * min(1, t * 1.25)) ** 0.7 - 0.012 * max(0, t - 0.85) / 0.15
+    def width(t):  # t 0 heel -> 1 toe; rounded toe
+        w = 0.036 + 0.016 * math.sin(math.pi * min(1, t * 1.25)) ** 0.7
+        if t > 0.78: w *= math.sqrt(max(0.0, 1 - 0.8 * ((t - 0.78) / 0.22) ** 2))
+        return w
     def height(t):
         return np.interp(t, [0, 0.12, 0.3, 0.5, 0.7, 0.85, 1.0], [0.15, 0.17, 0.155, 0.12, 0.085, 0.07, 0.055])
     def upper(i, j):
@@ -204,22 +209,34 @@ def build_sneaker(side, ankle):
     bm = bmesh.new()
     vs = [bm.verts.new((x, y, 0.004)) for x, y in pts]
     f = bm.faces.new(vs)
-    r = bmesh.ops.extrude_face_region(bm, geom=[f])
-    for v in [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]: v.co.z = 0.05
+    top = f
+    for zl in (0.013, 0.04, 0.052):          # height bands: tread | white midsole | white rim
+        r = bmesh.ops.extrude_face_region(bm, geom=[top])
+        for v in [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]: v.co.z = zl
+        top = [e for e in r['geom'] if isinstance(e, bmesh.types.BMFace)][0]
+    bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if abs(fc.normal.z) > 0.9 and 0.005 < fc.calc_center_median().z < 0.05], context='FACES_ONLY')
     me = bpy.data.meshes.new('Sole'); bm.to_mesh(me); bm.free()
     sole = link(bpy.data.objects.new('SneakerSole', me))
     bv = sole.modifiers.new('bev', 'BEVEL'); bv.width = 0.008; bv.segments = 3
     apply_mods(sole)
     sole.data.materials.append(material('sole_white', 0xf3f1f7, 0.7))
-    sole.data.materials.append(material('sole_purple', 0x7a4fd8, 0.6))
+    sole.data.materials.append(material('sole_line', 0x2c2935, 0.7))
     sole.data.materials.append(material('sole_tread', 0x1d1b24, 0.9))
     for p in sole.data.polygons:
         z = p.center.z
-        p.material_index = 2 if z < 0.012 else 1 if 0.024 < z < 0.031 else 0
+        p.material_index = 2 if z < 0.0105 else 1 if 0.0105 <= z < 0.0135 else 0
     smooth(sole)
     # tongue + pull tab
     tg = box('SneakerTongue', (0.042, 0.012, 0.06), (ax + 0.004 * sx, ay - 0.02, 0.165), material('sneaker_black', 0x1d1b24, 0.8), rot=(-0.35, 0, 0), bevel=0.006)
     tab = box('SneakerHeelTab', (0.022, 0.008, 0.04), (ax + 0.004 * sx, heel + 0.004, 0.165), material('purple', 0x7a4fd8, 0.6), rot=(0.2, 0, 0), bevel=0.003)
+    # toe spring: the front of the shoe curves up (reads as a sneaker, not a box)
+    for o in (up, sole, tg):
+        for vv in o.data.vertices:
+            p = o.matrix_world @ vv.co
+            tt = (heel - p.y) / (heel - toe)
+            if tt > 0.72:
+                vv.co.z += 0.018 * ((tt - 0.72) / 0.28) ** 2
+        o.data.update()
     return [up, sole, tg, tab]
 
 
@@ -239,7 +256,7 @@ def tuck_hair_under_cap(hair_obj, margin=0.006):
                 rh = math.sqrt((ex / CAP_A) ** 2 + (ey / CAP_B) ** 2)
                 lim = 0.97 + 0.3 * k
                 if rh > lim:
-                    nr = lim + (rh - lim) * 0.55      # soft: keeps layer order, no z-fighting
+                    nr = lim + (rh - lim) * 0.55 if k > 0.5 else lim   # hard right under the rim (brim dips at the sides)
                     v.co = HC + Vector((ex * nr / rh, ey * nr / rh + 0.004, d.z))
             continue
         ex, ey, ez = d.x, d.y - 0.004, d.z - zr

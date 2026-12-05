@@ -28,7 +28,16 @@ def build():
     straps = clothes.build_straps(M)
     cap = acc.build_cap(); phones = acc.build_headphones()
     acc.tuck_hair_under_cap(strands); acc.tuck_hair_under_cap(scalp, 0.008)
-    hair.push_behind(hshell, [jacket, hood], 0.004); hair.drape_strands(strands, [jacket, hood])
+    # the hood is an open shell: drape against a closed hull of it so hair lies on top
+    import bmesh
+    hull = hood.copy(); hull.data = hood.data.copy(); bpy.context.scene.collection.objects.link(hull)
+    bm = bmesh.new(); bm.from_mesh(hull.data)
+    ch = bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.delete(bm, geom=[g for g in ch['geom_interior'] + ch['geom_unused'] if isinstance(g, bmesh.types.BMVert)], context='VERTS')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(hull.data); bm.free()
+    hair.push_behind(hshell, [jacket, hull], 0.004); hair.drape_strands(strands, [jacket, hull])
+    bpy.data.objects.remove(hull)
     trim_hidden(b)
     shoes = {sd: acc.build_sneaker(sd, Vector((0.098 * sd, 0.012, 0.085))) for sd in (1, -1)}
 

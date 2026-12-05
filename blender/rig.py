@@ -45,7 +45,7 @@ def hair_chains():
         sx, sy = math.sin(phi), math.cos(phi)
         pts = []
         for k, t in enumerate([0.0, 0.25, 0.5, 0.75, 1.0]):
-            z = HC.z - 0.05 - 0.55 * t
+            z = HC.z - 0.05 - 0.72 * t
             r = 0.13 + 0.05 * min(1, t * 3) + 0.01
             pts.append(Vector((sx * r * 1.05, HC.y + sy * r + 0.02 * t, z)))
         chains.append((f'HairBack{i}', pts))
