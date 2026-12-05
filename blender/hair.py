@@ -33,6 +33,7 @@ class StrandBuilder:
             c = axis if axis is not None else Vector((HC.x, HC.y, p.z))
             out = (p - c); out.z = 0
             if out.length < 1e-5: out = Vector((0, 1, 0))
+            Rc = max(0.07, out.length)          # local radius around the head axis
             out.normalize()
             side = tan.cross(out).normalized()
             out = side.cross(tan).normalized()
@@ -50,7 +51,10 @@ class StrandBuilder:
             for j in range(ring):
                 a = 2 * math.pi * j / ring
                 # lens-shaped section, slightly convex outward
-                self.V.append(p + side * (math.cos(a) * w * 0.5) + out * (math.sin(a) * th * 0.5 + th * 0.15 * (math.cos(a) ** 2)))
+                # curved section that follows the head's curvature, so wide locks lie
+                # in their own layer instead of their edges cutting the next layer
+                sx_ = math.cos(a) * w * 0.5
+                self.V.append(p + side * sx_ + out * (math.sin(a) * th * 0.5 + th * 0.15 * (math.cos(a) ** 2) - sx_ * sx_ / (2 * Rc)))
                 self.UV.append((j / ring, t))
                 self.T.append(t)
         for i in range(n - 1):
@@ -128,7 +132,7 @@ def build_hair(head_obj, seed=11):
     top_z = H.z + 0.075
     for i in range(n_back):
         f = i / (n_back - 1)
-        phi = (f - 0.5) * 2 * 1.5 + rnd.normal(0, 0.03)          # 0 = straight back (+y)
+        phi = (f - 0.5) * 2 * 0.92 + rnd.normal(0, 0.03)          # 0 = straight back (+y)
         sx, sy = math.sin(phi), math.cos(phi)
         lay = i % 3                     # three stacked shells: overlapping locks never share a radius
         length = 0.78 + rnd.uniform(-0.04, 0.06) - abs(sx) * 0.08   # to the waist
@@ -143,20 +147,21 @@ def build_hair(head_obj, seed=11):
             # roots start just under the cap rim (hidden by it) -> nothing pierces the cap
             z = z0 - (z0 - (top_z - length * lf)) * t ** 1.05
             sm = min(1, t / 0.35); sm = sm * sm * (3 - 2 * sm)
-            r = r0 + (0.05 + 0.013 * lay) * sm + dr
+            r = r0 + (0.05 + 0.017 * lay) * sm + dr
             # loose waves: sideways sway plus a smaller in/out ripple, growing toward the tips
-            wave = math.sin(t * 5.0 + i * 0.9) * 0.026 * t ** 1.2
-            r += math.sin(t * 6.0 + i * 1.7) * 0.01 * t
-            x = sx * r * (1.0 + 0.2 * t * abs(sx)) + sx * 0.13 * t ** 1.3 + (wave + spread) * sy     # fans out toward the tips
-            y = sy * r + 0.004 + 0.02 * t - (wave + spread) * sx * 0.6
+            wave = math.sin(t * 5.0 + f * 5.0) * (0.026 + 0.008 * (i % 2)) * t ** 1.2   # neighbours wave together (no crossing)
+            r += math.sin(t * 7.0 + f * 3.0 - 0.6) * 0.03 * t ** 0.8   # visible waves in the side silhouette
+            vol = 0.06 * math.sin(math.pi * min(1.0, t * 1.1)) * sm   # volume pushed backward (side view fullness)
+            x = sx * r * (1.0 + 0.1 * t * abs(sx)) + sx * 0.06 * t ** 1.3 + (wave + spread) * sy     # fans out toward the tips
+            y = sy * r + vol + 0.004 + 0.035 * t ** 1.5 - (wave + spread) * sx * 0.6
             return Vector((H.x + x, H.y + y, z))
         K = 8
         sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.007, n=22, taper=0.7, tip=-0.04, layer=lay)
         # two narrower sub-locks start behind the main lock and fan out -> split tips
         for off, lf in ((-0.3, 0.9), (0.3, 0.84)):
-            ts = [0.3 + 0.7 * k / 6 for k in range(7)]
-            ctrl = [P(t, lf, -0.013, off * cw * (t - 0.3) / 0.7) for t in ts]
-            sb.add(ctrl, width=cw * 0.55, thick=0.005, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.35)
+            ts = [0.42 + 0.58 * k / 6 for k in range(7)]
+            ctrl = [P(t, lf, -0.02, off * cw * (t - 0.42) / 0.58) for t in ts]
+            sb.add(ctrl, width=cw * 0.55, thick=0.005, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.6)
     # ---- side locks falling in front of the shoulders ----
     for s in (1, -1):
         for k in range(3):
@@ -209,7 +214,7 @@ def back_shell(mat, rnd):
     for i in range(rows + 1):
         for j in range(cols + 1):
             f = j / cols
-            phi = (f - 0.5) * 2 * 1.62
+            phi = (f - 0.5) * 2 * 1.3
             sx, sy = math.sin(phi), math.cos(phi)
             L = tips[j] - abs(sx) * 0.07
             t = i / rows
@@ -274,43 +279,98 @@ def _exit_offset(p, trees, dirs):
     return best[1] * best[0] if best else Vector()
 
 def drape_strands(obj, colliders, margin=0.008):
-    """Hair locks that end up inside the jacket/hood are pushed out as whole
-    rings (no crumpling), choosing the shortest of outward/up/back directions,
-    then the push is carried down the lock so it drapes over the clothes."""
+    """Hair locks that end up inside the jacket/hood are pushed straight out
+    (each lock along its own radial direction). The push is one smooth field
+    over (angle around the head, height) shared by neighbouring locks, so the
+    stacked layers keep their order instead of cutting through each other."""
     dg = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(c, dg) for c in colliders]
     vs = obj.data.vertices
+    FIELD.clear()
+    locks = []
     for base, n, ring, lay in obj["layout"]:
         base, n, ring = int(base), int(n), int(ring)
-        mg = margin + 0.013 * lay
-        disp = []
+        cen = [sum((vs[base + i * ring + j].co for j in range(ring)), Vector()) / ring for i in range(n)]
+        lr = Vector((cen[0].x + cen[-1].x, cen[0].y + cen[-1].y, 0))
+        lr = lr.normalized() if lr.length > 1e-4 else Vector((0, 1, 0))
+        req = []
         for i in range(n):
-            best = Vector()
+            best = 0.0
             for j in range(ring):
                 p = vs[base + i * ring + j].co
                 if p.z > 1.36: continue
-                rad = Vector((p.x, p.y - 0.0, 0))
-                rad = rad.normalized() if rad.length > 1e-4 else Vector((0, 1, 0))
-                if p.z > 1.22:     # shoulder line: may lift over the top
-                    dirs = [rad, Vector((0, 0, 1)), (rad + Vector((0, 0, 1))).normalized()]
-                else:              # back / sides: only straight out, never up (that kinks a lock)
-                    dirs = [rad] + ([Vector((0, 1, 0))] if p.y > 0 else [])
-                off = _exit_offset(p, trees, dirs)
-                if off.length > 0: off = off + off.normalized() * mg
-                if off.length > best.length: best = off
-            disp.append(best)
-        # carry the push down the lock (it rests on the clothes), then relax it
-        # along the lock so it bends smoothly over bulges instead of stepping
-        for i in range(1, n):
-            if disp[i].length < disp[i - 1].length * 0.95: disp[i] = disp[i - 1] * 0.95
-        req = [d.copy() for d in disp]
-        for _ in range(12):
-            nd = []
+                off = _exit_offset(p, trees, [lr]).length
+                if off > 0: best = max(best, off + margin + 0.013 * max(lay, 0))
+            req.append(best)
+        # along the lock: rise gently above each contact, carry (fading) below it
+        env = [0.0] * n
+        for k in range(n):
+            if req[k] == 0: continue
             for i in range(n):
-                a = (disp[max(i - 1, 0)] + disp[i] * 2 + disp[min(i + 1, n - 1)]) / 4
-                nd.append(a if a.length >= req[i].length else req[i])
-            disp = nd
+                d = i - k
+                if d >= 0: w = 0.97 ** d
+                elif d > -5: x = -d / 5; w = 1 - x * x * (3 - 2 * x)
+                else: continue
+                env[i] = max(env[i], req[k] * w)
+        locks.append((base, n, ring, lr, math.atan2(lr.x, lr.y), [c.z for c in cen], env))
+    # share between neighbours (by angle), sampled by height
+    for base, n, ring, lr, ph, zs, env in locks:
+        disp = []
+        for i in range(n):
+            g = env[i]
+            for _, n2, _, _, ph2, zs2, env2 in locks:
+                dp = abs(ph - ph2)
+                if dp > 0.5 or max(env2) == 0: continue
+                w = 1.0 if dp < 0.22 else 1 - (dp - 0.22) / 0.28
+                g = max(g, w * float(np.interp(zs[i], zs2[::-1], env2[::-1], left=env2[-1], right=0.0)))
+            disp.append(g)
+        for _ in range(3):
+            disp = [max(env[i], (disp[max(i - 1, 0)] + 2 * disp[i] + disp[min(i + 1, n - 1)]) / 4) for i in range(n)]
         for i in range(n):
             for j in range(ring):
-                vs[base + i * ring + j].co += disp[i]
+                vs[base + i * ring + j].co += lr * disp[i]
+        FIELD.append((ph, zs, disp))
+    obj.data.update()
+
+FIELD = []
+
+def drape_follow(obj, shrink=0.004):
+    """move an under-layer (the back shell) with the same push field as the locks
+    above it, so it never pokes through them."""
+    for v in obj.data.vertices:
+        p = v.co
+        if p.y <= -0.02: continue
+        ph = math.atan2(p.x, p.y)
+        best, bw = 0.0, 0.0
+        acc = 0.0
+        for ph2, zs, disp in FIELD:
+            dp = abs(ph - ph2)
+            if dp > 0.35: continue
+            w = 1 - dp / 0.35
+            acc += w * float(np.interp(p.z, zs[::-1], disp[::-1], left=disp[-1], right=0.0)); bw += w
+        if bw == 0: continue
+        d = max(0.0, acc / bw - shrink)
+        rad = Vector((p.x, p.y, 0)).normalized()
+        v.co = p + rad * d
+    obj.data.update()
+
+def clamp_under(obj, strands, gap=0.003):
+    """keep an under-layer below the innermost lock surface along the radial ray."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(strands, dg)
+    for v in obj.data.vertices:
+        p = v.co
+        if p.y <= -0.02 or p.z > HC.z + 0.02: continue
+        rad = Vector((p.x, p.y, 0))
+        if rad.length < 1e-4: continue
+        rad.normalize()
+        q = p + rad * 0.25; inner = None
+        for _ in range(12):
+            loc, n, _, dist = tree.ray_cast(q, -rad, 0.5)
+            if loc is None: break
+            inner = loc; q = loc - rad * 1e-4
+        if inner is None: continue
+        r_in = (inner - p).dot(rad)          # >0: innermost lock surface is outside p
+        if r_in < gap and (inner - p).dot(rad) > -0.06:
+            v.co = inner - rad * gap
     obj.data.update()

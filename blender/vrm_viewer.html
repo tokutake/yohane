@@ -59,6 +59,7 @@ loader.load(q.get('model'), (gltf) => {
   if (q.get('expr')) for (const e of q.get('expr').split(',')) vrm.expressionManager.setValue(e, 1);
   if (q.get('look')) { const [yw, pt] = q.get('look').split(',').map(Number); vrm.lookAt.autoUpdate = true; vrm.lookAt.target = null; vrm.lookAt.yaw = yw; vrm.lookAt.pitch = pt; }
   if (q.get('turn')) vrm.scene.rotation.y = +q.get('turn');
+  if (q.get('hide')) vrm.scene.traverse(o => { if (o.isMesh && q.get('hide').split(',').some(h => (o.name + ' ' + (o.parent?.name||'')).includes(h))) o.visible = false; });
   vrm.update(0);
   for (let i = 0; i < 120; i++) vrm.update(1 / 60);   // let spring bones settle
   r.render(scene, cam); window.__ready = true;

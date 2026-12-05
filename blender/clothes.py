@@ -320,23 +320,76 @@ def build_jacket(M):
     solidify(o, 0.007, offset=-1, mat_offset=1, rim=1)
     return o
 
-def build_hood(M):
-    """collapsed hood lying on the upper back (reference: large, light lavender-white,
-    showing around the hair). Back half of a squashed sphere with soft folds."""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=14, radius=0.12, location=(0, 0.14, 1.215))
-    o = bpy.context.active_object; o.name = 'Hood'
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.01], context='VERTS')
-    for v in bm.verts:
-        a = math.atan2(v.co.z, v.co.x)
-        v.co *= 1 + 0.05 * math.sin(a * 5) * max(0.0, -v.co.z / 0.12)   # folds gathering at the bottom
-    bm.to_mesh(o.data); bm.free()
-    o.scale = (2.05, 0.66, 0.92)
-    bpy.ops.object.transform_apply(scale=True)
-    o.data.materials.append(material("hood_outer", 0xeceaf3, 0.85)); o.data.materials.append(M['lining'])
-    smooth(o)
-    solidify(o, 0.007, offset=1, mat_offset=1)
-    return o
+def build_hood(M, body=None, jacket=None):
+    """collapsed hood: a soft rolled rim around the back of the neck (light lining
+    showing) and the hood itself hanging flat down the upper back with gentle
+    vertical folds and a centre seam -> reads as fabric, not a balloon."""
+    from accessories import grid_mesh
+    def rim_pt(th):                        # th: 0 = centre back, +-pi/2 = over the shoulders
+        s = math.sin(th)
+        return Vector((0.158 * s, 0.02 + 0.112 * math.cos(th), 1.295 + 0.05 * s * s))
+    TH = math.radians(86)
+    def tube(u, a):
+        th = (u * 2 - 1) * TH
+        c = rim_pt(th)
+        tng = (rim_pt(th + 1e-3) - rim_pt(th - 1e-3)).normalized()
+        out = Vector((c.x, c.y - 0.006, 0)).normalized()
+        up = tng.cross(out).normalized()
+        if up.z < 0: up = -up
+        e = min(1.0, (1 - abs(u * 2 - 1)) / 0.22) ** 0.6
+        sl = 1 - 0.45 * math.sin(th) ** 2       # slimmer where it goes over the shoulders
+        rw, rh = 0.033 * max(e, 0.25) * sl, 0.024 * max(e, 0.25) * sl
+        rw *= 1 + 0.08 * math.sin(th * 9)            # soft gathers along the roll
+        ang = a * 2 * math.pi
+        return c + out * (math.cos(ang) * rw) + up * (math.sin(ang) * rh)
+    # lift the roll's centre line so it rests on (not in) the shoulders
+    cols = [o for o in (body, jacket) if o is not None]
+    base_rim = rim_pt
+    def _lift(th):
+        c = base_rim(th); need = 0.0
+        for o in cols:     # rest on top of whatever is below (shoulders / jacket)
+            for dx in (-0.02, 0.0, 0.02):
+                ok, loc, nrm, _i = o.ray_cast(Vector((c.x + dx, c.y, 1.6)), Vector((0, 0, -1)))
+                if ok and loc.z < c.z + 0.03: need = max(need, loc.z + 0.016 - c.z)
+        return need
+    ths = np.linspace(-TH - 0.05, TH + 0.05, 61)
+    lf = np.array([_lift(t) for t in ths])
+    lf = np.array([lf[max(0, i - 3):i + 4].max() for i in range(len(lf))])          # widen
+    for _ in range(4): lf = np.convolve(np.pad(lf, 2, mode='edge'), np.ones(5) / 5, 'valid')   # smooth
+    def rim_pt(th, _b=base_rim):
+        return _b(th) + Vector((0, 0, float(np.interp(th, ths, lf))))
+    rim = grid_mesh('HoodRim', tube, 36, 10, closed_u=True)
+    rim.data.materials.append(material("hood_lining_roll", 0xf4f2f9, 0.85))
+    # hanging panel
+    zc = lambda v: float(np.interp(v, [0, 0.15, 0.3, 0.6, 1.0], [1.29, 1.25, 1.205, 1.12, 1.0]))
+    yc = lambda v: float(np.interp(v, [0, 0.15, 0.3, 0.6, 1.0], [0.13, 0.185, 0.205, 0.215, 0.2]))
+    def panel(v, u):
+        uu = u * 2 - 1
+        top = rim_pt(uu * math.radians(80)) + Vector((0, 0.004, -0.008))
+        w = 0.19 if v < 0.4 else 0.19 * math.sqrt(max(0.0, 1 - ((v - 0.4) / 0.62) ** 2)) + 0.012
+        x = uu * w
+        low = Vector((x, yc(v) - 2.4 * x * x, zc(v) + 0.05 * uu * uu * max(0.0, v - 0.4)))
+        s = min(1.0, v / 0.22); s = s * s * (3 - 2 * s)
+        p = top.lerp(low, s)
+        p.y += (0.006 * math.sin(uu * math.pi * 3.5 + 0.4) * v - 0.004 * math.exp(-(x / 0.008) ** 2)) * s
+        return p
+    pn = grid_mesh('HoodPanel', panel, 14, 18)
+    if pn.data.polygons[len(pn.data.polygons) // 2].normal.y < 0:
+        select_only(pn); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.flip_normals(); bpy.ops.object.mode_set(mode='OBJECT')
+    # keep the panel clear of the jacket / back
+    for vv in pn.data.vertices:
+        p = vv.co
+        for o in cols:
+            r = o.ray_cast(Vector((p.x, 1.0, p.z)), Vector((0, -1, 0)))
+            if r[0] and p.y < r[1].y + 0.012: p.y = r[1].y + 0.012
+    pn.data.update()
+    pn.data.materials.append(material("hood_outer", 0xe4e1ee, 0.85)); pn.data.materials.append(M['lining'])
+    solidify(pn, 0.006, offset=-1, mat_offset=1)
+    for o in (rim, pn): smooth(o)
+    select_only(pn); rim.select_set(True); bpy.ops.object.join()
+    pn.name = 'Hood'
+    return pn
 
 def build_drawstrings(M):
     out = []

@@ -166,6 +166,11 @@ def sneaker_image():
     zz = (np.abs(((v * 12) % 1) - 0.5) * 0.12 + 0.19)               # zig-zag overlay (original pattern)
     img[(side < zz) & (side > zz - 0.02) & (v > 0.22) & (v < 0.66)] = white
     img[(v < 0.16) & (side < 0.14)] = white                          # heel counter (low)
+    wedge = (side < 0.08 + (v - 0.42) * 0.9) & (v > 0.42) & (v < 0.72) & (side < 0.36)
+    img[wedge] = white                                                # big white forefoot overlay
+    sw = np.abs(side - (0.05 + (v - 0.2) * 0.55)) < 0.022              # black diagonal swoosh
+    img[sw & (v > 0.22) & (v < 0.62)] = [0.07, 0.065, 0.09]
+    img[(v < 0.3) & (side < 0.2) & (side > 0.16 + (0.3 - v) * 0.2)] = white   # heel wing
     img[(v < 0.05) & (side > 0.3)] = purple                          # collar accent
     img[(np.abs(v - 0.3) < 0.03) & (np.abs(side - 0.27) < 0.035)] = purple   # small side badge
     img[(side > 0.44) & (v > 0.35) & (v < 0.74)] = dark              # lace zone
@@ -173,6 +178,33 @@ def sneaker_image():
         vc = 0.37 + k * 0.05
         img[(np.abs(v - vc) < 0.008) & (side > 0.41)] = white          # laces
     return make_image('sneaker_tex', np.clip(img, 0, 1))
+
+def sole_image():
+    """side wall of the chunky sole: white with a dark tread strip, a wavy
+    accent line and moulded pockets (original pattern)."""
+    W, H = 512, 128
+    img = np.zeros((H, W, 3)); img[:] = [0.95, 0.94, 0.97]
+    yy, xx = np.mgrid[0:H, 0:W]; u = xx / W; v = 1 - yy / H        # v: 0 bottom .. 1 top (z/0.07)
+    img[v < 0.17] = [0.12, 0.11, 0.15]                                # tread
+    img[(v >= 0.17) & (v < 0.2)] = [0.55, 0.53, 0.6]
+    wave = 0.42 + 0.09 * np.sin(u * 2 * np.pi * 6)
+    img[np.abs(v - wave) < 0.035] = [0.16, 0.15, 0.2]                 # wavy accent
+    pk = (((u * 14) % 1 - 0.5) ** 2 / 0.09 + (v - 0.62) ** 2 / 0.006) < 1   # pockets above the wave
+    img[pk & (v > wave + 0.06)] = [0.78, 0.76, 0.84]
+    img[(v > 0.86) & (v < 0.9)] = [0.7, 0.68, 0.76]                   # top welt line
+    return make_image('sole_tex', np.clip(img, 0, 1))
+
+def _bar(name, p, q, w, h, mat):
+    d = (q - p); L = d.length; d.normalize()
+    up = Vector((0, 0, 1)); sd = d.cross(up).normalized(); up = sd.cross(d).normalized()
+    V = []
+    for e in (p, q):
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            V.append(e + sd * (a * w / 2) + up * (b * h / 2))
+    F = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    o = mesh_obj(name, V, F); set_mat(o, mat)
+    uv = o.data.uv_layers.new(name='UVMap')
+    return o
 
 def build_sneaker(side, ankle):
     sx = 1 if side > 0 else -1
@@ -200,44 +232,64 @@ def build_sneaker(side, ankle):
     solidify(up, 0.004, offset=-1, mat_offset=1, rim=1)
     # chunky sole: rounded outline extruded
     pts = []
-    n = 40
+    n = 48
     for k in range(n):
         a = 2 * math.pi * k / n
         t = 0.5 - 0.5 * math.cos(a)            # heel->toe
-        w = width(t) + 0.009
-        pts.append((ax + 0.004 * sx + math.sin(a) * w, heel + (toe - heel - 0.012) * t + 0.006))
+        w = width(t) + 0.011 + 0.004 * math.exp(-(t / 0.15) ** 2)    # flared heel
+        pts.append((ax + 0.004 * sx + math.sin(a) * w, heel + 0.004 + (toe - heel - 0.012) * t + 0.006, t))
+    top_z = lambda t: 0.05 + 0.016 * max(0.0, 1 - t / 0.45) ** 1.5    # chunky raised heel
     bm = bmesh.new()
-    vs = [bm.verts.new((x, y, 0.004)) for x, y in pts]
+    vs = [bm.verts.new((x, y, 0.004)) for x, y, _ in pts]
     f = bm.faces.new(vs)
     top = f
-    for zl in (0.013, 0.04, 0.052):          # height bands: tread | white midsole | white rim
+    for k, zl in enumerate((0.013, 0.032, None)):
         r = bmesh.ops.extrude_face_region(bm, geom=[top])
-        for v in [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]: v.co.z = zl
+        nv = [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]
+        for vv in nv:
+            tt = (heel + 0.01 - vv.co.y) / (heel - toe)
+            vv.co.z = zl if zl is not None else top_z(min(1, max(0, tt)))
         top = [e for e in r['geom'] if isinstance(e, bmesh.types.BMFace)][0]
-    bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if abs(fc.normal.z) > 0.9 and 0.005 < fc.calc_center_median().z < 0.05], context='FACES_ONLY')
+    bmesh.ops.delete(bm, geom=[fc for fc in bm.faces if abs(fc.normal.z) > 0.9 and 0.005 < fc.calc_center_median().z < 0.045], context='FACES_ONLY')
+    uvl = bm.loops.layers.uv.new('UVMap')
+    cx = ax + 0.004 * sx
+    for fc in bm.faces:
+        flat = abs(fc.normal.z) > 0.7
+        fside = (fc.calc_center_median().x - cx) * sx >= 0     # per face: no stretched seam faces
+        for lp in fc.loops:
+            co = lp.vert.co
+            tt = min(1, max(0, (heel - co.y) / (heel - toe)))
+            u = 0.5 * tt if fside else 1 - 0.5 * tt
+            lp[uvl].uv = (u, 0.5 if flat else min(0.99, co.z / 0.07))
     me = bpy.data.meshes.new('Sole'); bm.to_mesh(me); bm.free()
     sole = link(bpy.data.objects.new('SneakerSole', me))
-    bv = sole.modifiers.new('bev', 'BEVEL'); bv.width = 0.008; bv.segments = 3
+    bv = sole.modifiers.new('bev', 'BEVEL'); bv.width = 0.007; bv.segments = 2
+    bv.limit_method = 'ANGLE'
     apply_mods(sole)
-    sole.data.materials.append(material('sole_white', 0xf3f1f7, 0.7))
-    sole.data.materials.append(material('sole_line', 0x2c2935, 0.7))
-    sole.data.materials.append(material('sole_tread', 0x1d1b24, 0.9))
-    for p in sole.data.polygons:
-        z = p.center.z
-        p.material_index = 2 if z < 0.0105 else 1 if 0.0105 <= z < 0.0135 else 0
+    ms = bpy.data.materials.get('sneaker_sole') or material('sneaker_sole', 0xffffff, 0.7, image=sole_image())
+    set_mat(sole, ms)
     smooth(sole)
     # tongue + pull tab
-    tg = box('SneakerTongue', (0.042, 0.012, 0.06), (ax + 0.004 * sx, ay - 0.02, 0.165), material('sneaker_black', 0x1d1b24, 0.8), rot=(-0.35, 0, 0), bevel=0.006)
+    tg = box('SneakerTongue', (0.044, 0.014, 0.075), (ax + 0.004 * sx, ay - 0.03, 0.17), material('sneaker_black', 0x1d1b24, 0.8), rot=(-0.3, 0, 0), bevel=0.007)
+    # 3D laces criss-crossing the throat
+    lm = material('lace_white', 0xf1eff6, 0.8)
+    laces = []
+    for k in range(5):
+        t0 = 0.36 + k * 0.07; t1 = t0 + 0.06
+        for a0, a1 in ((0.36, 0.64), (0.64, 0.36)):
+            p = upper(t0, a0); q = upper(t1, a1)
+            lift = Vector((0, 0, 0.004))
+            laces.append(_bar('SneakerLace', p + lift, q + lift, 0.007, 0.003, lm))
     tab = box('SneakerHeelTab', (0.022, 0.008, 0.04), (ax + 0.004 * sx, heel + 0.004, 0.165), material('purple', 0x7a4fd8, 0.6), rot=(0.2, 0, 0), bevel=0.003)
     # toe spring: the front of the shoe curves up (reads as a sneaker, not a box)
-    for o in (up, sole, tg):
+    for o in [up, sole, tg] + laces:
         for vv in o.data.vertices:
             p = o.matrix_world @ vv.co
             tt = (heel - p.y) / (heel - toe)
             if tt > 0.72:
                 vv.co.z += 0.018 * ((tt - 0.72) / 0.28) ** 2
         o.data.update()
-    return [up, sole, tg, tab]
+    return [up, sole, tg, tab] + laces
 
 
 def tuck_hair_under_cap(hair_obj, margin=0.006):

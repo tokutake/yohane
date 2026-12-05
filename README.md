@@ -12,7 +12,7 @@ Blender の Python スクリプトだけで生成しています（手作業の�
 |---|---|
 | 形式 | VRM 1.0（`character.vrm`）、glTF 2.0 バイナリ（`character_blender.glb`） |
 | 身長 | 1.58 m（足元 y=0、+Z が正面、Tポーズ） |
-| ポリゴン | 67,846 三角形 |
+| ポリゴン | 69,038 三角形 |
 | メッシュ / マテリアル | 4 / 4（Body・Face・Hair・Outfit、各1マテリアルにアトラス化） |
 | テクスチャ | 2048²（衣装）、1024²（肌）、512²（顔パーツ）、512²（髪） |
 | シェーダー | MToon（VRMC_materials_mtoon）、輪郭線はワールド座標指定 |
@@ -20,7 +20,7 @@ Blender の Python スクリプトだけで生成しています（手作業の�
 | 揺れ物 | 16 グループ / 60 ジョイント、コライダー 9（頭・首・胸・腰・上腕・太もも） |
 | 表情 | 17 プリセット＋neutral：happy, angry, sad, relaxed, surprised, aa, ih, ou, ee, oh, blink, blinkLeft, blinkRight, lookUp/Down/Left/Right |
 | 視線 | 表情方式（lookAt type = expression） |
-| ファイルサイズ | VRM 約 4.7 MB |
+| ファイルサイズ | VRM 約 4.8 MB |
 
 ![expressions](docs/images/expressions.png)
 ![poses](docs/images/poses.png)

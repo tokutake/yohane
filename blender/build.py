@@ -24,7 +24,7 @@ def build():
     M = clothes.mats()
     top = clothes.build_top(b, M); shorts = clothes.build_shorts(b, M); belt = clothes.build_belt(b, M)
     socks = clothes.build_socks(b, M); garter = clothes.build_garter(b, M); bandage = clothes.build_bandage(b, M)
-    jacket = clothes.build_jacket(M); hood = clothes.build_hood(M); strings = clothes.build_drawstrings(M)
+    jacket = clothes.build_jacket(M); hood = clothes.build_hood(M, b, jacket); strings = clothes.build_drawstrings(M)
     straps = clothes.build_straps(M)
     cap = acc.build_cap(); phones = acc.build_headphones()
     acc.tuck_hair_under_cap(strands); acc.tuck_hair_under_cap(scalp, 0.008)
@@ -36,7 +36,7 @@ def build():
     bmesh.ops.delete(bm, geom=[g for g in ch['geom_interior'] + ch['geom_unused'] if isinstance(g, bmesh.types.BMVert)], context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(hull.data); bm.free()
-    hair.push_behind(hshell, [jacket, hull], 0.004); hair.drape_strands(strands, [jacket, hull])
+    hair.drape_strands(strands, [jacket, hull]); hair.drape_follow(hshell); hair.push_behind(hshell, [jacket, hull], 0.003); hair.clamp_under(hshell, strands)
     bpy.data.objects.remove(hull)
     trim_hidden(b)
     shoes = {sd: acc.build_sneaker(sd, Vector((0.098 * sd, 0.012, 0.085))) for sd in (1, -1)}

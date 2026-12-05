@@ -43,11 +43,15 @@ def build_atlas(objs, name, size=2048, cell=16, pad=0):
     # palette cells for flat colours
     cols = [n for n, (k, _) in info.items() if k == 'col']
     if cols:
-        if x + cell > size: x = 0; y += shelf; shelf = 0
-        per_row = max(1, (size - x) // cell)
+        # any free cell of the atlas (gaps next to / below smaller textures too)
+        used = np.zeros((size // cell, size // cell), bool)
+        for r in rects.values():
+            rx, ry, rw, rh = r
+            used[ry // cell:-(-(ry + rh + pad) // cell), rx // cell:-(-(rx + rw + pad) // cell)] = True
+        slots = [(cx * cell, cy * cell) for cy in range(size // cell) for cx in range(size // cell) if not used[cy, cx]]
+        assert len(cols) <= len(slots), f'atlas {name} palette overflow'
         for i, n in enumerate(cols):
-            cx = x + (i % per_row) * cell; cy = y + (i // per_row) * cell
-            assert cy + cell <= size, f'atlas {name} palette overflow'
+            cx, cy = slots[i]
             atlas[cy:cy + cell, cx:cx + cell, :3] = info[n][1]
             rects[n] = ('col', cx + cell / 2, cy + cell / 2)
     img = bpy.data.images.new(name + '_atlas', size, size, alpha=False)
