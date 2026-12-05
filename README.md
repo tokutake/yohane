@@ -12,7 +12,7 @@ Blender の Python スクリプトだけで生成しています（手作業の�
 |---|---|
 | 形式 | VRM 1.0（`character.vrm`）、glTF 2.0 バイナリ（`character_blender.glb`） |
 | 身長 | 1.58 m（足元 y=0、+Z が正面、Tポーズ） |
-| ポリゴン | 75,130 三角形（上限 70,000 を一時的に超過） |
+| ポリゴン | 76,170 三角形（上限 70,000 を一時的に超過） |
 | メッシュ / マテリアル | 4 / 4（Body・Face・Hair・Outfit、各1マテリアルにアトラス化） |
 | テクスチャ | 2048²（衣装）、1024²（肌）、512²（顔パーツ）、512²（髪） |
 | シェーダー | MToon（VRMC_materials_mtoon）、輪郭線はワールド座標指定 |
@@ -36,6 +36,7 @@ Blender の Python スクリプトだけで生成しています（手作業の�
 | `blender/qa_check.mjs` | 技術仕様の自動チェック（glTF Validator ほか 15 項目） |
 | `blender/shot.cjs`, `blender/vrm_viewer.html` | three-vrm で表示・ポーズ・表情を確認するためのレンダリング |
 | `blender/promo.py` | 宣伝用画像の組み立て |
+| `blender/measure.py`, `measure_render.py`, `compare.py`, `measure_all.sh` | 参考画像（正面図）との寸法比較。比率で差を % 表示（参考画像はリポジトリに含めない） |
 | `docs/quality-checklist.md` | 商用品質チェックリストと判定結果 |
 | `docs/vroid-guide.md` | VRoid Studio で作る場合の手順（比較用） |
 
@@ -55,6 +56,12 @@ npm run build:blender
 
 ```bash
 node blender/qa_check.mjs character.vrm
+```
+
+参考画像との寸法比較（ビルド後に実行）:
+
+```bash
+bash blender/measure_all.sh
 ```
 
 確認用の画像を出すには（Chromium と Playwright が必要）:

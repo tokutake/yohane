@@ -8,6 +8,30 @@ from mathutils.bvhtree import BVHTree
 from common import *
 
 HC = Vector((0, 0.002, 1.468))  # head centre
+# overall head proportions (reference: taller, narrower head). Applied after the
+# head, face, cap and hair are built, about the chin line, fading out below it.
+HEAD_XF = dict(sx=1.0, sy=1.0, sz=1.12, pivot=1.37, blend=0.12)
+
+def head_xf_point(p):
+    X = HEAD_XF
+    z = p.z
+    f = 1.0 if z >= X['pivot'] else max(0.0, 1 - (X['pivot'] - z) / X['blend'])
+    x = p.x * (1 + (X['sx'] - 1) * f)
+    y = HC.y + (p.y - HC.y) * (1 + (X['sy'] - 1) * f)
+    if z > X['pivot']: z = X['pivot'] + (z - X['pivot']) * X['sz']
+    return Vector((x, y, z))
+
+def apply_head_xf(objs):
+    for o in objs:
+        me = o.data
+        mw = o.matrix_world.copy(); mi = mw.inverted()
+        if me.shape_keys:
+            for kb in me.shape_keys.key_blocks:
+                for d in kb.data: d.co = mi @ head_xf_point(mw @ d.co)
+            for v, d in zip(me.vertices, me.shape_keys.key_blocks[0].data): v.co = d.co
+        else:
+            for v in me.vertices: v.co = mi @ head_xf_point(mw @ v.co)
+        me.update()
 
 def build_head_mesh():
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=32, radius=0.1, location=(0, 0, 0))
@@ -18,7 +42,8 @@ def build_head_mesh():
         if z < 0:
             k = (-z / 0.1) ** 2.0
             rj = max(0.0, (-z - 0.01) / 0.09)
-            x *= 1 - 0.6 * rj ** 1.3          # slim V-shaped jaw (reference: pointed chin)
+            x *= 1 - 0.77 * rj ** 1.47         # slim V-shaped jaw (reference: pointed chin)
+            x *= 1 - 0.18 * max(0.0, (rj - 0.68) / 0.32)   # sharper chin
             if y < 0:
                 y *= 1 + 0.06 * k     # chin forward
             else:
@@ -45,7 +70,7 @@ class Projector:
         return loc + n * off
 
 # ---------------- 2D facial part generators (x: +left, z: up, relative to HC) ----------------
-EYE_C = (0.040, -0.031)
+EYE_C = (0.040, -0.0267)
 EYE_SX, EYE_SZ = 0.98, 1.0
 
 def lid_curves(p, s):
@@ -59,20 +84,20 @@ def lid_curves(p, s):
     sad = p.get('sad', 0.0)
     x_in, x_out = cx - 0.021 * s, cx + 0.024 * s
     def upper(t):  # t 0 inner -> 1 outer
-        top = 0.0098 + 0.008 * wide
+        top = 0.0056 + 0.01 * wide
         base = cz - 0.001
         # flat, heavy lid (cool half-lidded look); outer end droops a little
         h = top * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.35 + 0.0015 * t - 0.0025 * t ** 4
         # angry: inner corner lowered (slanted), sad: outer lowered
         h -= angry * 0.008 * (1 - t) + sad * 0.006 * t
         open_h = base + h * open_
-        closed = base - 0.007 - 0.003 * math.sin(math.pi * t)       # gentle U
-        happy_h = base - 0.006 + 0.007 * math.sin(math.pi * t)       # ^ arc
+        closed = base - 0.004 - 0.002 * math.sin(math.pi * t)       # gentle U
+        happy_h = base - 0.004 + 0.005 * math.sin(math.pi * t)       # ^ arc
         z = open_h * 1 + 0 if open_ >= 1 else closed + (open_h - closed) * open_
         z = z * (1 - happy) + happy_h * happy
         return z
     def lower(t):
-        l = cz - 0.002 + 0.004 * t - (0.0085 + 0.004 * wide) * math.sin(math.pi * t) ** 0.8
+        l = cz - 0.001 + 0.003 * t - (0.0052 + 0.005 * wide) * math.sin(math.pi * t) ** 0.8
         # happy / fully closed: lower lid meets the closed upper lid
         return l * (1 - happy) + (upper(t) - 0.0006) * happy
     return x_in, x_out, upper, lower
@@ -169,17 +194,17 @@ def brow_2d(p, s):
     for i in range(9):
         t = i / 8
         x = (0.02 + 0.042 * t) * s
-        z = 0.004 + 0.003 * math.sin(math.pi * t * 0.9) - 0.002 * t
+        z = 0.0083 + 0.003 * math.sin(math.pi * t * 0.9) - 0.002 * t
         z += ang * (-0.006 * (1 - t)) + sad * (0.006 * (1 - t) - 0.002 * t) + p.get('wide', 0) * 0.005
         pts.append((x, z)); ws.append(0.0016 * math.sin(math.pi * (0.15 + 0.8 * t)) + 0.0004)
     return strip(pts, ws)
 
 def mouth_2d(p):
     """outer lip line + inner mouth (grid). returns (line_pts, inner_pts)"""
-    w = 0.0068 + 0.004 * p.get('ee', 0) + 0.002 * p.get('happy', 0) + 0.003 * p.get('ih', 0) - 0.004 * p.get('ou', 0) - 0.002 * p.get('oh', 0)
+    w = 0.0105 + 0.004 * p.get('ee', 0) + 0.002 * p.get('happy', 0) + 0.003 * p.get('ih', 0) - 0.004 * p.get('ou', 0) - 0.002 * p.get('oh', 0)
     h = 0.012 * p.get('aa', 0) + 0.004 * p.get('ih', 0) + 0.006 * p.get('ou', 0) + 0.004 * p.get('ee', 0) + 0.009 * p.get('oh', 0) + 0.006 * p.get('happy', 0) + 0.009 * p.get('surprised', 0)
     smile = 0.004 * p.get('happy', 0) + 0.002 * p.get('relaxed', 0) - 0.003 * p.get('sad', 0) - 0.002 * p.get('angry', 0) + 0.0006
-    cz = -0.074
+    cz = -0.066
     n = 11
     line, ws = [], []
     for i in range(n):
@@ -196,7 +221,7 @@ def mouth_2d(p):
     return strip(line, ws), inner
 
 def nose_2d(p):
-    return strip([(0.001, -0.047), (0.0, -0.050), (-0.0015, -0.0515)], [0.0008, 0.0012, 0.0006])
+    return strip([(0.001, -0.0385), (0.0, -0.0415), (-0.0015, -0.043)], [0.0008, 0.0012, 0.0006])
 
 # ---------------- textures ----------------
 def iris_image():
@@ -239,7 +264,7 @@ def head_skin_image():
     skin = np.array(srgb_to_lin(0xf7e4dc)) ** (1 / 2.2)
     col = np.ones((S, S, 3)) * skin
     for s in (1, -1):
-        d = ((x - 0.05 * s) / 0.02) ** 2 + ((z + 0.05) / 0.009) ** 2
+        d = ((x - 0.05 * s) / 0.02) ** 2 + ((z + 0.044) / 0.009) ** 2
         b = np.exp(-d * 1.2)[..., None] * 0.14
         col = col * (1 - b) + np.array([0.96, 0.66, 0.7]) * b
         # blush hatch lines

@@ -29,6 +29,7 @@ def build():
     choker = clothes.build_choker(b)
     cap = acc.build_cap(); phones = acc.build_headphones()
     acc.tuck_hair_under_cap(strands); acc.tuck_hair_under_cap(scalp, 0.008)
+    head.apply_head_xf([h, face, scalp, strands, hshell] + ears + cap)
     # the hood is an open shell: drape against a closed hull of it so hair lies on top
     import bmesh
     hull = hood.copy(); hull.data = hood.data.copy(); bpy.context.scene.collection.objects.link(hull)
@@ -46,6 +47,10 @@ def build():
         if o.type == 'MESH':
             t = sum(len(p.vertices) - 2 for p in o.data.polygons)
             if t > 3000: print('OUT tris', o.name, t)
+    body.apply_body_xf([o for o in bpy.data.objects if o.type == 'MESH'])
+    import measure
+    measure.dump(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'measure.json'), body=b, head=h, strands=strands, cap=cap, top=top, shorts=shorts,
+                 socks=socks, jacket=jacket, belt=belt, garter=garter, bandage=bandage, straps=straps, shoes=shoes, choker=choker)
     # ---------- rig ----------
     rig, strap_bones = rigmod.build_armature(straps)
     rigmod.skin_body(rig, b)

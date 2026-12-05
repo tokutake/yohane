@@ -186,7 +186,7 @@ def main(src, dst):
             'parametricRimColorFactor': [0.25, 0.2, 0.35] if not decal else [0, 0, 0],
             'parametricRimFresnelPowerFactor': 4.0, 'parametricRimLiftFactor': 0.0, 'rimLightingMixFactor': 1.0,
             'outlineWidthMode': 'none' if decal else 'worldCoordinates',
-            'outlineWidthFactor': 0.0 if decal else (0.0008 if skinlike else 0.0012),
+            'outlineWidthFactor': 0.0 if decal else (0.0008 if skinlike else (0.0007 if nm == 'hair' else 0.0012)),
             'outlineColorFactor': [0.22, 0.14, 0.2] if skinlike else [0.08, 0.06, 0.12],
             'outlineLightingMixFactor': 1.0,
         }

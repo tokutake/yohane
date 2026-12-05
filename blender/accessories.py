@@ -31,10 +31,10 @@ def poly_mask(S, pts):
     return np.array(im) > 127
 
 # ---------------- cap ----------------
-CAP_A, CAP_B, CAP_TOP = 0.106, 0.113, 0.11   # snug fit (reference: cap ~11% of height wide)
+CAP_A, CAP_B, CAP_TOP = 0.102, 0.111, 0.11   # snug fit (reference: cap ~11% of height wide)
 
 def cap_rim_z(th):
-    return 0.004 + 0.026 * math.cos(th)   # higher at the front (forehead), lower at the back
+    return 0.015 + 0.037 * math.cos(th)   # worn high at the front (forehead/bangs show), low at the back
 
 def cap_point(th, e):
     zr = cap_rim_z(th)

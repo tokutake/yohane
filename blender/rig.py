@@ -36,7 +36,8 @@ def humanoid_bones():
         add(S + 'LowerLeg', (0.093 * s, -0.012, 0.475), (0.098 * s, 0.012, 0.085), S + 'UpperLeg')
         add(S + 'Foot', (0.098 * s, 0.012, 0.085), (0.102 * s, -0.09, 0.025), S + 'LowerLeg')
         add(S + 'Toes', (0.102 * s, -0.09, 0.025), (0.104 * s, -0.15, 0.02), S + 'Foot')
-    return B
+    from body import body_xf_point
+    return {n: (body_xf_point(h), body_xf_point(t), p) for n, (h, t, p) in B.items()}
 
 def hair_chains():
     """returns list of chains: (name_prefix, [points]) ; parent = Head"""
@@ -53,7 +54,8 @@ def hair_chains():
         pts = [HC + Vector((s * 0.1, -0.045, -0.06)), HC + Vector((s * 0.12, -0.06, -0.17)),
                HC + Vector((s * 0.145, -0.09, -0.28)), HC + Vector((s * 0.155, -0.11, -0.42))]
         chains.append((f'HairSide{S}', pts))
-    return chains
+    from body import body_xf_point
+    return [(n, [body_xf_point(p) for p in pts]) for n, pts in chains]
 
 def build_armature(strap_objs):
     arm = bpy.data.armatures.new('Armature')

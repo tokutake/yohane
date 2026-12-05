@@ -156,12 +156,12 @@ def build_hair(head_obj, seed=11):
             y = sy * r + vol + 0.004 + 0.035 * t ** 1.5 - (wave + spread) * sx * 0.6
             return Vector((H.x + x, H.y + y, z))
         K = 8
-        sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.007, n=22, taper=0.7, tip=-0.04, layer=lay)
+        sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.005, n=22, taper=0.7, tip=-0.04, layer=lay)
         # two narrower sub-locks start behind the main lock and fan out -> split tips
         for off, lf in ((-0.3, 0.9), (0.3, 0.84)):
             ts = [0.42 + 0.58 * k / 6 for k in range(7)]
             ctrl = [P(t, lf, -0.02, off * cw * (t - 0.42) / 0.58) for t in ts]
-            sb.add(ctrl, width=cw * 0.55, thick=0.005, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.6)
+            sb.add(ctrl, width=cw * 0.55, thick=0.004, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.6)
     # ---- face-framing locks: from the temples down over the cheek edges and
     # jaw, then on down in front of the shoulders (reference front view) ----
     from head import Projector
@@ -172,16 +172,17 @@ def build_hair(head_obj, seed=11):
             return Vector((x, H.y + fallback_y, H.z + z))
         return q
     for s in (1, -1):
-        for k in range(3):
-            o = k * 0.011
-            ctrl = [H + Vector((s * (0.05 + o * 0.5), -0.03, 0.075)),
-                    surf(s * (0.068 + o * 0.6), 0.02, 0.012 + o * 0.6),
-                    surf(s * (0.07 + o * 0.7), -0.03, 0.012 + o * 0.6),
-                    H + Vector((s * (0.066 + o * 0.9), -0.055 + o * 0.5, -0.085)),
-                    H + Vector((s * (0.085 + o * 1.1) + math.sin(k * 1.7) * 0.006, -0.065 + o * 0.5, -0.17)),
-                    H + Vector((s * (0.11 + o * 1.2), -0.085 + o * 0.3, -0.27)),
-                    H + Vector((s * (0.13 + o), -0.1, -0.37 - k * 0.035))]
-            sb.add(ctrl, width=0.034 - k * 0.004, thick=0.012, n=22, axis=Vector((s * 0.02, H.y, 0)), taper=0.55)
+        for k in range(5):           # finer, separate strands rather than a few thick locks
+            o = k * 0.0068
+            w = math.sin(k * 2.3 + (s > 0)) * 0.006
+            ctrl = [H + Vector((s * (0.045 + o * 0.5), -0.03, 0.075)),
+                    surf(s * (0.059 + o * 0.6), 0.02, 0.012 + o * 0.6),
+                    surf(s * (0.056 + o * 0.7), -0.03, 0.012 + o * 0.6),
+                    surf(s * (0.053 + o * 0.9 + w * 0.3), -0.07, 0.012 + o * 0.6, -0.05),
+                    H + Vector((s * (0.085 + o * 1.1) + w, -0.065 + o * 0.5, -0.17)),
+                    H + Vector((s * (0.11 + o * 1.2) - w, -0.085 + o * 0.3, -0.27)),
+                    H + Vector((s * (0.13 + o) + w * 1.5, -0.1, -0.33 - (k * 0.37 % 0.11)))]
+            sb.add(ctrl, width=0.024 - k * 0.0015, thick=0.005, n=22, axis=Vector((s * 0.02, H.y, 0)), taper=0.7)
     # ---- side curtains: volume around the face below the cap (temples/ears) ----
     for s in (1, -1):
         for k, ph in enumerate((1.1, 1.3, 1.5, 1.7)):
@@ -196,7 +197,7 @@ def build_hair(head_obj, seed=11):
                 r = R * 0.85 + 0.035 * min(1, t / 0.3) + 0.025 * t + 0.012 * math.sin(t * 7 + k * 1.3) * t
                 sway = 0.014 * math.sin(t * 6 + k) * t
                 ctrl.append(Vector((H.x + sx_ * r + sway * sy_, H.y + sy_ * r - sway * sx_, z)))
-            sb.add(ctrl, width=0.05, thick=0.008, n=20, taper=0.6, tip=-0.04, layer=0.5)
+            sb.add(ctrl, width=0.05, thick=0.005, n=20, taper=0.6, tip=-0.04, layer=0.5)
     # ---- bangs: a covering layer down to the brows/lids plus finer strands of
     # varied length on top (some fall between the eyes, as in the reference) ----
     def bang(x, tipz, w, off, thick, taper, sway=0.0, tip=0.0):
@@ -205,13 +206,13 @@ def build_hair(head_obj, seed=11):
                 surf(x * 1.04 + sway, tipz, off + 0.002)]
         sb.add(ctrl, width=w, thick=thick, n=18, axis=Vector((0, H.y + 0.05, 0)), taper=taper, tip=tip)
     for x, tz in ((-0.075, -0.024), (-0.052, -0.012), (-0.028, -0.008), (-0.004, -0.006), (0.02, -0.009), (0.044, -0.012), (0.068, -0.022)):
-        bang(x, tz, 0.042, 0.011, 0.007, 0.86, tip=0.2)
+        bang(x, tz, 0.042, 0.011, 0.005, 0.86, tip=0.2)
     fine = [(-0.083, -0.058, 0.022, -0.004), (-0.064, -0.025, 0.024, 0.0), (-0.045, -0.02, 0.02, 0.002),
             (-0.03, -0.017, 0.022, 0.0), (-0.014, -0.05, 0.016, 0.004), (0.0, -0.023, 0.024, 0.0),
             (0.012, -0.045, 0.016, -0.004), (0.028, -0.015, 0.022, 0.0), (0.045, -0.02, 0.02, -0.002),
             (0.061, -0.027, 0.024, 0.0), (0.08, -0.053, 0.022, 0.004)]
     for x, tz, w, sw in fine:
-        bang(x, tz, w * 1.25, 0.017, 0.006, 0.78, sw)
+        bang(x, tz, w * 1.25, 0.017, 0.0045, 0.78, sw)
     # ---- inner back shell: hides gaps between strands ----
     rows, cols = 26, 30
     for i in range(rows + 1):

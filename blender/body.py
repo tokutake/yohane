@@ -15,6 +15,38 @@ J = {
     'toes': (0.102, -0.09, 0.025), 'toesEnd': (0.104, -0.14, 0.02),
 }
 
+# Proportion remap measured against the reference front view: higher waist and
+# longer legs (old z -> new z, piecewise linear; identity above the shoulders), and
+# legs/hips drawn slightly towards the centre line.  Applied to every mesh and joint
+# after the parts are built, so all fitting/collision done earlier stays valid
+# (it is one smooth bijection of space).
+BODY_ZMAP = [(0.0, 0.0), (0.2, 0.2), (0.287, 0.275), (0.334, 0.35), (0.661, 0.745), (0.734, 0.82),
+             (0.941, 1.03), (1.092, 1.13), (1.30, 1.30)]
+BODY_LEG_IN = 0.0095
+
+def body_xf_point(p):
+    z = p.z
+    if z >= BODY_ZMAP[-1][0]: return Vector(p)
+    for (a0, b0), (a1, b1) in zip(BODY_ZMAP, BODY_ZMAP[1:]):
+        if z <= a1:
+            nz = b0 + (b1 - b0) * (z - a0) / (a1 - a0); break
+    w = min(1.0, max(0.0, (0.95 - z) / 0.17))
+    w = w * w * (3 - 2 * w)
+    x = p.x - BODY_LEG_IN * w * math.tanh(p.x / 0.03)
+    return Vector((x, p.y, nz))
+
+def apply_body_xf(objs):
+    for o in objs:
+        me = o.data
+        mw = o.matrix_world.copy(); mi = mw.inverted()
+        if me.shape_keys:
+            for kb in me.shape_keys.key_blocks:
+                for d in kb.data: d.co = mi @ body_xf_point(mw @ d.co)
+            for v, d in zip(me.vertices, me.shape_keys.key_blocks[0].data): v.co = d.co
+        else:
+            for v in me.vertices: v.co = mi @ body_xf_point(mw @ v.co)
+        me.update()
+
 def L(name, side=1):
     x, y, z = J[name]
     return Vector((x * side, y, z))
