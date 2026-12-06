@@ -183,7 +183,7 @@ def main(src, dst):
             'specVersion': '1.0', 'transparentWithZWrite': False, 'renderQueueOffsetNumber': 0,
             'shadeColorFactor': shade, 'shadingShiftFactor': -0.05 if skinlike else 0.0,
             'shadingToonyFactor': 0.92, 'giEqualizationFactor': 0.9,
-            'parametricRimColorFactor': [0.25, 0.2, 0.35] if not decal else [0, 0, 0],
+            'parametricRimColorFactor': ([0.25, 0.2, 0.35] if nm in ('hair',) or skinlike else [0.1, 0.08, 0.14]) if not decal else [0, 0, 0],
             'parametricRimFresnelPowerFactor': 4.0, 'parametricRimLiftFactor': 0.0, 'rimLightingMixFactor': 1.0,
             'outlineWidthMode': 'none' if decal else 'worldCoordinates',
             'outlineWidthFactor': 0.0 if decal else (0.0008 if skinlike else (0.0007 if nm == 'hair' else 0.0012)),

@@ -147,7 +147,7 @@ def build_belt(body, M):
 # ---------------- socks ----------------
 def build_socks(body, M):
     # black crew socks, visible above the high-tops (reference: to ~0.26 m) with a ribbed top band
-    o = region_copy(body, 'Socks', lambda c: c.z < 0.27 and abs(c.x) > 0.04, lambda co: 0.003 + (0.002 if co.z > 0.235 else 0))
+    o = region_copy(body, 'Socks', lambda c: c.z < 0.27 and abs(c.x) > 0.04, lambda co: 0.0018 + (0.0012 if co.z > 0.235 else 0))
     set_mat(o, M['black'])
     return o
 
@@ -165,7 +165,7 @@ def build_garter(body, M):
 
 def build_bandage(body, M):
     # right shin (-x), front
-    vs = [v for v in body.data.vertices if abs(v.co.z - 0.34) < 0.012 and v.co.x < 0 and v.co.y < -0.02]   # shin, as in the reference
+    vs = [v for v in body.data.vertices if abs(v.co.z - 0.34) < 0.015 and -0.16 < v.co.x < -0.04]   # shin, as in the reference
     v = min(vs, key=lambda v: v.co.y)
     c = v.co + v.normal * 0.0025
     b = box('Bandage', (0.036, 0.003, 0.016), tuple(c), material('bandage', 0xe8c39e, 0.9), rot=(0, 0.35, 0), bevel=0.002)
@@ -294,7 +294,7 @@ def build_jacket(M):
             t = i / N
             x = x0 + (x1 - x0) * t
             zc = ZC - 0.028 * t ** 1.5
-            r = np.interp(t, [0, 0.2, 0.55, 0.82, 0.9, 0.93, 1.0], [0.072, 0.084, 0.092, 0.086, 0.074, 0.058, 0.055])
+            r = np.interp(t, [0, 0.2, 0.5, 0.78, 0.88, 0.92, 1.0], [0.062, 0.086, 0.106, 0.108, 0.096, 0.062, 0.056])
             for k in range(K + 1):
                 phi = -math.pi + 2 * math.pi * k / K            # 0 = top, +pi/2 = front
                 fold = 1 + ((0.026 * math.sin(t * 38 + 1.6 * math.sin(phi * 2 + t * 5)) + 0.014 * math.sin(t * 71 + phi * 3)) * math.sin(math.pi * (t - 0.1) / 0.8) if 0.1 < t < 0.9 else 0)
@@ -359,7 +359,7 @@ def build_hood(M, body=None, jacket=None):
     def rim_pt(th, _b=base_rim):
         return _b(th) + Vector((0, 0, float(np.interp(th, ths, lf))))
     rim = grid_mesh('HoodRim', tube, 36, 10, closed_u=True)
-    rim.data.materials.append(material("hood_lining_roll", 0xf4f2f9, 0.85))
+    rim.data.materials.append(material("hood_lining_roll", 0xb9addf, 0.85))
     # hanging panel
     zc = lambda v: float(np.interp(v, [0, 0.15, 0.3, 0.6, 1.0], [1.29, 1.25, 1.205, 1.12, 1.0]))
     yc = lambda v: float(np.interp(v, [0, 0.15, 0.3, 0.6, 1.0], [0.13, 0.185, 0.205, 0.215, 0.2]))
@@ -384,7 +384,7 @@ def build_hood(M, body=None, jacket=None):
             r = o.ray_cast(Vector((p.x, 1.0, p.z)), Vector((0, -1, 0)))
             if r[0] and p.y < r[1].y + 0.012: p.y = r[1].y + 0.012
     pn.data.update()
-    pn.data.materials.append(material("hood_outer", 0xe4e1ee, 0.85)); pn.data.materials.append(M['lining'])
+    pn.data.materials.append(material("hood_outer", 0xd6d0ea, 0.85)); pn.data.materials.append(M['lining'])
     solidify(pn, 0.006, offset=-1, mat_offset=1)
     for o in (rim, pn): smooth(o)
     select_only(pn); rim.select_set(True); bpy.ops.object.join()

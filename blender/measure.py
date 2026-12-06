@@ -12,6 +12,15 @@ def _co(objs):
         out += [o.matrix_world @ v.co for v in o.data.vertices]
     return np.array([tuple(p) for p in out]) if out else np.zeros((0, 3))
 
+def _section_x(obj, z):
+    """x coordinates where the mesh's edges cross the plane at height z"""
+    co = _co([obj]); e = np.array([tuple(ed.vertices) for ed in obj.data.edges])
+    a, b = co[e[:, 0]], co[e[:, 1]]
+    m = (a[:, 2] - z) * (b[:, 2] - z) < 0
+    a, b = a[m], b[m]
+    t = (z - a[:, 2]) / (b[:, 2] - a[:, 2])
+    return a[:, 0] + (b[:, 0] - a[:, 0]) * t
+
 def dump(path, *, body, head, strands, cap, top, shorts, socks, jacket, belt, garter, bandage, straps, shoes, choker):
     H = headmod.HC
     m = {}
@@ -59,8 +68,18 @@ def dump(path, *, body, head, strands, cap, top, shorts, socks, jacket, belt, ga
     m['sock_top_z'] = float(_co([socks])[:, 2].max())
     m['shoe_top_z'] = float(shoe[:, 2].max())
     m['choker_z'] = float(_co(choker)[:, 2].mean())
-    bv = _co([body]); sl = bv[np.abs(bv[:, 2] - 0.35) < 0.01]
-    m['leg_dx'] = float(sl[sl[:, 0] > 0][:, 0].mean() - sl[sl[:, 0] < 0][:, 0].mean())
+    bv = _co([body]); xs = _section_x(body, 0.35)
+    m['leg_dx'] = float(xs[xs > 0].mean() - xs[xs < 0].mean())
+    # right-leg silhouette width (front view) every centimetre
+    prof = []
+    for z in np.arange(0.20, 0.80, 0.01):
+        xs = _section_x(body, z); xs = xs[xs < -0.02]
+        prof.append([float(z), float(xs.max() - xs.min()) if len(xs) else 0.0])
+    m['leg_w_prof'] = prof
+    m['sock_w_prof'] = []
+    for z in np.arange(0.18, 0.30, 0.01):
+        xs = _section_x(socks, z); xs = xs[xs < -0.02]
+        m['sock_w_prof'].append([float(z), float(xs.max() - xs.min()) if len(xs) else 0.0])
     tv = _co([strands]); m['hair_bottom_z'] = float(tv[tv[:, 1] > 0][:, 2].min())
     with open(path, 'w') as f: json.dump(m, f, indent=1)
     return m

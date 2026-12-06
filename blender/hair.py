@@ -22,8 +22,8 @@ def catmull(points, n):
 
 class StrandBuilder:
     def __init__(self):
-        self.V, self.F, self.UV, self.T, self.L = [], [], [], [], []
-    def add(self, ctrl, width, thick, n=22, ring=6, tip=0.0, axis=None, twist=0.0, taper=0.55, layer=1.0, head=0.0):
+        self.V, self.F, self.UV, self.T, self.L, self.S = [], [], [], [], [], []
+    def add(self, ctrl, width, thick, n=22, ring=6, tip=0.0, axis=None, twist=0.0, taper=0.55, layer=1.0, head=0.0, shade=False):
         pts = catmull(ctrl, n)
         base = len(self.V)
         self.L.append((base, n, ring, layer))
@@ -56,7 +56,7 @@ class StrandBuilder:
                 sx_ = math.cos(a) * w * 0.5
                 self.V.append(p + side * sx_ + out * (math.sin(a) * th * 0.5 + th * 0.15 * (math.cos(a) ** 2) - sx_ * sx_ / (2 * Rc)))
                 self.UV.append((j / ring, t))
-                self.T.append(t)
+                self.T.append(t); self.S.append(shade)
         for i in range(n - 1):
             for j in range(ring):
                 a = base + i * ring + j; b = base + i * ring + (j + 1) % ring
@@ -74,18 +74,18 @@ class StrandBuilder:
             vi = loop.vertex_index
             # v from world height mixed with strand t -> gradient top silver -> tips lavender
             h = (zmax - self.V[vi].z) / (zmax - zmin)
-            uv.data[loop.index].uv = (self.UV[vi][0] * 0.5 + 0.25, 1 - min(1, 0.55 * h + 0.45 * self.T[vi]))
+            uv.data[loop.index].uv = (self.UV[vi][0] * 0.25 + 0.125 + (0.5 if self.S[vi] else 0.0), 1 - min(1, 0.55 * h + 0.45 * self.T[vi]))
         smooth(o)
         return o
 
 def hair_image():
-    W, H = 64, 512
+    W, H = 128, 512
     v = np.linspace(1, 0, H)[:, None]          # 1 = root (top of image)
     root = np.array([0.74, 0.72, 0.84]); mid = np.array([0.71, 0.68, 0.85]); tip = np.array([0.66, 0.58, 0.9])   # silver grey -> lavender tips
     t = 1 - v
     col = np.where(t[..., None] < 0.6, root + (mid - root) * (t[..., None] / 0.6), mid + (tip - mid) * ((t[..., None] - 0.6) / 0.4))
     col = np.repeat(col, W, axis=1)
-    u = np.linspace(0, 1, W)[None, :]
+    u = (np.linspace(0, 1, W)[None, :] * 2) % 1.0     # two halves: plain | shaded (bangs under the cap)
     # strand streaks + darker edges for definition
     col *= (0.93 + 0.07 * np.sin(u * 40))[..., None]
     edge = np.clip(np.abs(u - 0.5) * 2, 0, 1) ** 4
@@ -93,6 +93,11 @@ def hair_image():
     # 'angel ring' highlight band near the crown
     ring = np.exp(-((t - 0.16) ** 2) / 0.006) * (0.6 + 0.4 * np.sin(u * 3.14))
     col = col + (1 - col) * (0.22 * ring)[..., None]
+    # right half: the same hair in the cap's shadow, darkest at the root
+    sh = np.clip((v - 0.4) / 0.35, 0, 1) ** 0.6
+    half = np.arange(W)[None, :] >= W // 2
+    k = (0.55 * sh * half)[..., None]
+    col = col * (1 - k) + np.array([0.36, 0.32, 0.48]) * k
     from head import make_image
     return make_image('hair_tex', np.clip(col, 0, 1))
 
@@ -204,7 +209,7 @@ def build_hair(head_obj, seed=11):
         ctrl = [H + Vector((x * 0.3, 0.0, 0.1)), H + Vector((x * 0.7, -0.07, 0.088)),
                 surf(x * 0.95, 0.05, off), surf(x * 1.0 + sway * 0.4, 0.02, off),
                 surf(x * 1.04 + sway, tipz, off + 0.002)]
-        sb.add(ctrl, width=w, thick=thick, n=18, axis=Vector((0, H.y + 0.05, 0)), taper=taper, tip=tip)
+        sb.add(ctrl, width=w, thick=thick, n=18, axis=Vector((0, H.y + 0.05, 0)), taper=taper, tip=tip, shade=True)
     for x, tz in ((-0.075, -0.024), (-0.052, -0.012), (-0.028, -0.008), (-0.004, -0.006), (0.02, -0.009), (0.044, -0.012), (0.068, -0.022)):
         bang(x, tz, 0.042, 0.011, 0.005, 0.86, tip=0.2)
     fine = [(-0.083, -0.058, 0.022, -0.004), (-0.064, -0.025, 0.024, 0.0), (-0.045, -0.02, 0.02, 0.002),
@@ -326,15 +331,23 @@ def drape_strands(obj, colliders, margin=0.008):
         cen = [sum((vs[base + i * ring + j].co for j in range(ring)), Vector()) / ring for i in range(n)]
         lr = Vector((cen[0].x + cen[-1].x, cen[0].y + cen[-1].y, 0))
         lr = lr.normalized() if lr.length > 1e-4 else Vector((0, 1, 0))
-        req = []
-        for i in range(n):
-            best = 0.0
-            for j in range(ring):
-                p = vs[base + i * ring + j].co
-                if p.z > 1.36: continue
-                off = _exit_offset(p, trees, [lr]).length
-                if off > 0: best = max(best, off + margin + 0.013 * max(lay, 0))
-            req.append(best)
+        def required(d):
+            req = []
+            for i in range(n):
+                best = 0.0
+                for j in range(ring):
+                    p = vs[base + i * ring + j].co
+                    if p.z > 1.36: continue
+                    off = _exit_offset(p, trees, [d]).length
+                    if off > 0: best = max(best, off + margin + 0.013 * max(lay, 0))
+                req.append(best)
+            return req
+        # radial push, unless that runs along a sleeve: then tip it backwards
+        req = required(lr)
+        if max(req) > 0.05 and abs(lr.x) > 0.5 and lr.y > -0.3:     # side locks only (not the face-framing ones)
+            for d in (Vector((lr.x * 0.6, abs(lr.y) * 0.6 + 0.8, 0)).normalized(), Vector((lr.x * 0.25, 1, 0)).normalized()):
+                r2 = required(d)
+                if max(r2) < max(req) * 1.3: req, lr = r2, d
         # along the lock: rise gently above each contact, carry (fading) below it
         env = [0.0] * n
         for k in range(n):

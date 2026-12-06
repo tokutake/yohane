@@ -45,5 +45,26 @@ def run(png, mjson, zc, oh):
     m.update(out); json.dump(m, open(mjson, 'w'), indent=1)
     return out
 
+SIL_FRACS = [0.22, 0.26, 0.30, 0.34, 0.38, 0.42, 0.46, 0.50]
+
+def run_body(png, mjson):
+    """full-body front render on a green key: silhouette width at fractions of the
+    height (cap top = 0, sole = 1), and the fingertip height"""
+    m = json.load(open(mjson))
+    a = np.asarray(Image.open(png).convert('RGB')).astype(int)
+    key = (a[..., 1] > 200) & (a[..., 0] < 80) & (a[..., 2] < 80)
+    ys, xs = np.where(~key); top, bot = ys.min(), ys.max(); H = bot - top
+    out = {'sil_w': []}
+    for f in SIL_FRACS:
+        c = np.where(~key[int(top + f * H)])[0]
+        out['sil_w'].append([f, float((c.max() - c.min() + 1) / H)])
+    side = ~key[:, :xs.min() + int(0.04 * H)]
+    out['fingertip'] = float((np.where(side.any(axis=1))[0].max() - top) / H)
+    m.update(out); json.dump(m, open(mjson, 'w'), indent=1)
+    return out
+
 if __name__ == '__main__':
-    print(run(sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])))
+    if sys.argv[1] == 'body':
+        print(run_body(sys.argv[2], sys.argv[3]))
+    else:
+        print(run(sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])))

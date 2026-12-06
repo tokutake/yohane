@@ -42,8 +42,8 @@ def build_head_mesh():
         if z < 0:
             k = (-z / 0.1) ** 2.0
             rj = max(0.0, (-z - 0.01) / 0.09)
-            x *= 1 - 0.77 * rj ** 1.47         # slim V-shaped jaw (reference: pointed chin)
-            x *= 1 - 0.18 * max(0.0, (rj - 0.68) / 0.32)   # sharper chin
+            x *= 1 - 0.78 * rj ** 1.55         # soft jaw: full cheeks, narrowing near the chin
+            x *= 1 - 0.15 * max(0.0, (rj - 0.68) / 0.32)   # small chin
             if y < 0:
                 y *= 1 + 0.06 * k     # chin forward
             else:
@@ -87,7 +87,7 @@ def lid_curves(p, s):
         top = 0.0056 + 0.01 * wide
         base = cz - 0.001
         # flat, heavy lid (cool half-lidded look); outer end droops a little
-        h = top * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.35 + 0.0015 * t - 0.0025 * t ** 4
+        h = top * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.35 + 0.0012 * t - 0.0035 * t ** 4
         # angry: inner corner lowered (slanted), sad: outer lowered
         h -= angry * 0.008 * (1 - t) + sad * 0.006 * t
         open_h = base + h * open_
@@ -126,10 +126,10 @@ def upper_lash_2d(p, s):
         t = i / (N_LID - 1)
         pts.append((x_in + (x_out - x_in) * t, up(t) + 0.0015))
         ws.append(0.0016 + 0.0042 * math.sin(math.pi * min(1, t * 1.1)) ** 0.4 if t < 0.87 else 0.0036 * (1 - (t - 0.87) / 0.13) + 0.001)
-    # wing tip continuing outward/up
+    # short blunt tail that turns down at the outer corner (reference: soft, slightly drooping eyes)
     wo = min(1.0, p.get('open', 1.0) * p.get('open_' + ('L' if s > 0 else 'R'), 1.0)) * (1 - p.get('happy', 0))
-    pts += [(x_out + 0.004 * s, up(1) + 0.0015 * wo - 0.002 * (1 - wo)), (x_out + 0.008 * s, up(1) + 0.0025 * wo - 0.003 * (1 - wo))]
-    ws += [0.0016, 0.0004]
+    pts += [(x_out + 0.0025 * s, up(1) + 0.0008 * wo - 0.002 * (1 - wo)), (x_out + 0.0042 * s, up(1) - 0.0012 * wo - 0.003 * (1 - wo))]
+    ws += [0.0024, 0.0008]
     return strip(pts, ws)
 
 def lower_lash_2d(p, s):
@@ -229,7 +229,7 @@ def iris_image():
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
     u = (xx + 0.5) / S * 2 - 1; v = 1 - (yy + 0.5) / S * 2   # v up
     r = np.sqrt(u * u + v * v)
-    top = np.array([0.10, 0.10, 0.24]); bot = np.array([0.52, 0.58, 0.86]); mid = np.array([0.28, 0.30, 0.58])
+    top = np.array([0.15, 0.16, 0.32]); bot = np.array([0.64, 0.70, 0.90]); mid = np.array([0.38, 0.42, 0.68])
     t = np.clip((v + 1) / 2, 0, 1)[..., None]
     col = bot * (1 - t) ** 1.2 + mid * 0 + top * t ** 0.8
     col = col * 0.8 + mid * 0.2
@@ -240,7 +240,7 @@ def iris_image():
     rim = np.clip((r - 0.82) / 0.1, 0, 1)[..., None]
     col = col * (1 - rim) + np.array([0.12, 0.11, 0.25]) * rim
     # pupil
-    pr = np.sqrt((u / 0.36) ** 2 + ((v - 0.05) / 0.48) ** 2)
+    pr = np.sqrt((u / 0.3) ** 2 + ((v - 0.05) / 0.42) ** 2)
     pm = np.clip((1.05 - pr) / 0.1, 0, 1)[..., None]
     col = col * (1 - pm) + np.array([0.08, 0.07, 0.18]) * pm
     # lower glow ring
@@ -273,6 +273,9 @@ def head_skin_image():
             dline = np.abs((x - lx) + (z + 0.038) * 0.45 * s)
             m = (dline < 0.0008) & (np.abs(z + 0.038) < 0.004)
             col[m] = col[m] * 0.6 + np.array([0.92, 0.5, 0.56]) * 0.4
+    # forehead in the shadow of the cap brim and bangs (reference: darker band above the brows)
+    f = np.clip((z + 0.008) / 0.03, 0, 1); f = (f * f * (3 - 2 * f))[..., None]
+    col = col * (1 - 0.5 * f) + np.array([0.74, 0.64, 0.74]) * (0.5 * f)
     # soft shadow under chin / neck area handled by lighting
     return make_image('face_skin_tex', np.clip(col, 0, 1))
 

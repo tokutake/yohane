@@ -24,7 +24,13 @@ BODY_ZMAP = [(0.0, 0.0), (0.2, 0.2), (0.287, 0.275), (0.334, 0.35), (0.661, 0.74
              (0.941, 1.03), (1.092, 1.13), (1.30, 1.30)]
 BODY_LEG_IN = 0.0095
 
+BODY_SHOULDER_IN = 0.018     # narrower shoulders (reference: slim, sloping shoulders)
+
+def _smooth(t):
+    t = min(1.0, max(0.0, t)); return t * t * (3 - 2 * t)
+
 def body_xf_point(p):
+    p = _shoulder_xf(p)
     z = p.z
     if z >= BODY_ZMAP[-1][0]: return Vector(p)
     for (a0, b0), (a1, b1) in zip(BODY_ZMAP, BODY_ZMAP[1:]):
@@ -34,6 +40,13 @@ def body_xf_point(p):
     w = w * w * (3 - 2 * w)
     x = p.x - BODY_LEG_IN * w * math.tanh(p.x / 0.03)
     return Vector((x, p.y, nz))
+
+def _shoulder_xf(p):
+    # band around the shoulders/arms (z 1.12..1.46); only outside the neck/face (|x| > 0.08)
+    wz = _smooth((p.z - 1.1) / 0.1) * (1 - _smooth((p.z - 1.4) / 0.06))
+    if wz == 0: return Vector(p)
+    wx = _smooth((abs(p.x) - 0.08) / 0.08)
+    return Vector((p.x - math.copysign(BODY_SHOULDER_IN * wz * wx, p.x), p.y, p.z))
 
 def apply_body_xf(objs):
     for o in objs:
@@ -85,13 +98,16 @@ def build_body():
         edges += [(wr, tb), (tb, tm), (tm, tt)]
         # legs
         hp = V((0.075 * s, 0.0, 0.83), (0.075, 0.078))
-        th = V((0.088 * s, -0.004, 0.68), (0.066, 0.068))
-        kn = V((0.093 * s, -0.012, 0.475), (0.046, 0.048))
-        cf = V((0.096 * s, -0.0, 0.34), (0.047, 0.05))
-        an = V((0.098 * s, 0.012, 0.09), (0.026, 0.028))
+        # leg profile measured on the reference front view: thigh -> slim knee ->
+        # calf bulge just below the knee -> slender lower leg and ankle
+        th = V((0.088 * s, -0.004, 0.68), (0.064, 0.065))
+        kn = V((0.093 * s, -0.012, 0.48), (0.026, 0.032))
+        cf = V((0.095 * s, 0.006, 0.4), (0.043, 0.046))
+        lw = V((0.097 * s, 0.008, 0.28), (0.02, 0.025))
+        an = V((0.098 * s, 0.012, 0.09), (0.021, 0.023))
         ft = V((0.1 * s, -0.03, 0.04), (0.035, 0.03))
         to = V((0.103 * s, -0.12, 0.022), (0.03, 0.016))
-        edges += [(pelvis, hp), (hp, th), (th, kn), (kn, cf), (cf, an), (an, ft), (ft, to)]
+        edges += [(pelvis, hp), (hp, th), (th, kn), (kn, cf), (cf, lw), (lw, an), (an, ft), (ft, to)]
     obj = mesh_obj('Body', verts, edges=edges)
     obj.modifiers.new('skin', 'SKIN')
     sv = obj.data.skin_vertices[0].data

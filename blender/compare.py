@@ -10,7 +10,14 @@ import json, sys, os
 REF = dict(cap_top=31, floor=497, chin=99.5, eye_y=77.5, eye_w=12.75, eye_h=4.8, eye_dx=24.5, iris_d=7.0,
            nose_y=83, mouth_y=91.3, mouth_w=6.5, face_w_861=27.0, face_w_934=16.5, face_w_eye=31.0, cap_w=53.0, brim_y=57.5,
            choker_y=108, shoulder_y=130, crop_hem_y=169, belt_y=198, shorts_hem_y=260, jacket_hem_y=266,
-           jacket_hem_w=107, garter_y=281, strap_end_y=360, bandage_y=396, sock_top_y=419, shoe_top_y=442, leg_dx=50)
+           jacket_hem_w=107, garter_y=281, strap_end_y=360, bandage_y=396, sock_top_y=419, shoe_top_y=442, leg_dx=50,
+           # single-leg width (px) at a height (px), read off the magnified grid
+           # full silhouette width / height at fractions of the height (measured on the sheet's
+           # front panel by background difference); fingertip height (fraction)
+           sil_w=[(0.22, 0.223), (0.26, 0.292), (0.30, 0.303), (0.34, 0.324), (0.38, 0.371), (0.42, 0.427), (0.46, 0.423), (0.50, 0.438)],
+           fingertip=0.543,
+           sock_w=[(425, 15.0), (435, 15.0)],
+           leg_w=[(300, 28.8), (320, 23.0), (340, 18.3), (360, 21.7), (380, 22.7), (400, 17.5), (415, 15.0)])
 
 def rows(m):
     T = m['cap_top'] - m['floor']; Hh = m['cap_top'] - m['chin']
@@ -49,6 +56,19 @@ def rows(m):
         ('body', 'shoe top', fh(m['shoe_top_z']), rh(REF['shoe_top_y'])),
         ('body', 'leg spacing / total h', m['leg_dx'] / T, REF['leg_dx'] / rT),
     ]
+    import numpy as np
+    pz = np.array([p[0] for p in m['leg_w_prof']]); pw = np.array([p[1] for p in m['leg_w_prof']])
+    for y, w in REF['leg_w']:
+        z = m['cap_top'] - rh(y) * T
+        out.append(('legs', f'leg width @{rh(y):.2f} of height', float(np.interp(z, pz, pw)) / T, w / rT))
+    pz = np.array([p[0] for p in m['sock_w_prof']]); pw = np.array([p[1] for p in m['sock_w_prof']])
+    for y, w in REF['sock_w']:
+        z = m['cap_top'] - rh(y) * T
+        out.append(('legs', f'sock width @{rh(y):.2f} of height', float(np.interp(z, pz, pw)) / T, w / rT))
+    if 'sil_w' in m:
+        for (f, w), (_, rw) in zip(m['sil_w'], REF['sil_w']):
+            out.append(('sil', f'silhouette width @{f:.2f}', w, rw))
+        out.append(('sil', 'fingertip height', m['fingertip'], REF['fingertip']))
     return out
 
 def main():
@@ -56,13 +76,14 @@ def main():
     m = json.load(open(p))
     R = rows(m)
     print(f"{'group':5} {'metric':32} {'model':>7} {'ref':>7} {'diff%':>7}")
-    errs = {'face': [], 'body': []}
+    errs = {'face': [], 'body': [], 'legs': [], 'sil': []}
     for g, name, a, b in R:
         d = (a - b) / b * 100
         errs[g].append(abs(d))
         flag = '' if abs(d) <= 5 else ' *' if abs(d) <= 10 else ' **'
         print(f"{g:5} {name:32} {a:7.3f} {b:7.3f} {d:+7.1f}{flag}")
     for g, e in errs.items():
+        if not e: continue
         print(f"{g}: mean |diff| {sum(e)/len(e):.1f}%  max {max(e):.1f}%  within 5%: {sum(x <= 5 for x in e)}/{len(e)}")
 
 if __name__ == '__main__':
