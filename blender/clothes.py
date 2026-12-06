@@ -158,7 +158,7 @@ def build_garter(body, M):
     rx = max(abs(c.x - cx) for c in vs); ry = max(abs(c.y - cy) for c in vs)
     g = ring_mesh('Garter', (cx, cy, z), rx + 0.002, ry + 0.002, 0.022, 0.004, M['black'])
     ring = bpy.data.objects.new('GarterRing', None)
-    bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.009, minor_radius=0.0018, location=(cx + rx * 0.75, cy - ry * 0.75, z + 0.0), rotation=(math.pi / 2, 0, -0.8))
+    bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=6, major_radius=0.009, minor_radius=0.0018, location=(cx + rx * 0.75, cy - ry * 0.75, z + 0.0), rotation=(math.pi / 2, 0, -0.8))
     r = bpy.context.active_object; r.name = 'GarterRing'; set_mat(r, M['silver'])
     st = box('GarterStrap', (0.012, 0.003, 0.07), (cx + rx * 0.72, cy - ry * 0.78, z + 0.045), M['black'], rot=(0, 0, -0.8))
     return [g, r, st]
@@ -440,6 +440,6 @@ def build_choker(body):
     ch = grid_mesh('Choker', fn, 48, 6, closed_u=True)
     set_mat(ch, material('choker', 0x16141c, 0.5))
     ok, loc, n, _i = body.ray_cast(Vector((0, -0.3, z - 0.012)), Vector((0, 1, 0)))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.006, minor_radius=0.0013, location=(0, (loc.y if ok else -0.03) - 0.006, z - 0.012), rotation=(math.pi / 2, 0, 0))
+    bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=6, major_radius=0.006, minor_radius=0.0013, location=(0, (loc.y if ok else -0.03) - 0.006, z - 0.012), rotation=(math.pi / 2, 0, 0))
     ring = bpy.context.active_object; ring.name = 'ChokerRing'; set_mat(ring, material('silver', 0xc9c6d2, 0.3, 0.8))
     return [ch, ring]

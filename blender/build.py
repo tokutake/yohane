@@ -15,6 +15,27 @@ def trim_hidden(b):
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(b.data); bm.free()
 
+def trim_covered(b, covers, reach=0.03):
+    """delete skin faces whose every vertex lies right under tight clothing
+    (socks, shorts): never visible, and removing them avoids poke-through."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    trees = []
+    for o in covers:
+        bm = bmesh.new(); bm.from_object(o, dg); bm.transform(o.matrix_world)
+        trees.append(BVHTree.FromBMesh(bm)); bm.free()
+    bm = bmesh.new(); bm.from_mesh(b.data); bm.normal_update()
+    def covered(v):
+        return any(t.ray_cast(v.co, v.normal, reach)[0] is not None for t in trees)
+    hid = {v for v in bm.verts if covered(v)}
+    # keep a ring of faces next to every visible vertex (cuff/hem edges stay closed)
+    kill = [f for f in bm.faces if all(v in hid and all(e.other_vert(v) in hid for e in v.link_edges) for v in f.verts)]
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(b.data); bm.free()
+    print('OUT trimmed covered skin faces:', len(kill))
+
 def build():
     reset()
     b = body.build_body(); b.name = 'Body'
@@ -40,13 +61,13 @@ def build():
     bm.to_mesh(hull.data); bm.free()
     hair.drape_strands(strands, [jacket, hull]); hair.drape_follow(hshell); hair.push_behind(hshell, [jacket, hull], 0.003); hair.clamp_under(hshell, strands)
     bpy.data.objects.remove(hull)
-    trim_hidden(b)
+    trim_hidden(b); trim_covered(b, [shorts, socks])
     shoes = {sd: acc.build_sneaker(sd, Vector((0.098 * sd, 0.012, 0.085))) for sd in (1, -1)}
 
     for o in bpy.data.objects:
         if o.type == 'MESH':
             t = sum(len(p.vertices) - 2 for p in o.data.polygons)
-            if t > 3000: print('OUT tris', o.name, t)
+            if t > 3000 or os.environ.get('TRIS'): print('OUT tris', o.name, t)
     body.apply_body_xf([o for o in bpy.data.objects if o.type == 'MESH'])
     import measure
     measure.dump(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'measure.json'), body=b, head=h, strands=strands, cap=cap, top=top, shorts=shorts,

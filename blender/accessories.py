@@ -104,7 +104,7 @@ def build_cap():
     # side pins + ring (street detail)
     metal = material('metal', 0xc4c4cf, 0.3, 0.9)
     p = cap_point(math.pi / 2 - 0.5, 0.3)
-    bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.009, minor_radius=0.0016, location=p, rotation=(math.pi / 2, 0, math.pi / 2 - 0.5 + math.pi / 2))
+    bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=6, major_radius=0.009, minor_radius=0.0016, location=p, rotation=(math.pi / 2, 0, math.pi / 2 - 0.5 + math.pi / 2))
     r = bpy.context.active_object; r.name = 'CapRing'; set_mat(r, metal)
     pins = []
     for k in range(2):
@@ -136,13 +136,13 @@ def build_headphones():
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.042, depth=0.032, location=c + n * 0.006, rotation=rot)
         shell = bpy.context.active_object; shell.name = 'PhonesCup'
         b = shell.modifiers.new('bev', 'BEVEL'); b.width = 0.008; b.segments = 4; apply_mods(shell); set_mat(shell, blk); smooth(shell)
-        bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.03, minor_radius=0.0055, location=c + n * 0.022, rotation=rot)
+        bpy.ops.mesh.primitive_torus_add(major_segments=24, minor_segments=6, major_radius=0.03, minor_radius=0.0055, location=c + n * 0.022, rotation=rot)
         ring = bpy.context.active_object; ring.name = 'PhonesRing'; set_mat(ring, pur); smooth(ring)
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.024, depth=0.004, location=c + n * 0.022, rotation=rot)
         plate = bpy.context.active_object; plate.name = 'PhonesPlate'; set_mat(plate, pur); smooth(plate)
         bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.009, depth=0.006, location=c + n * 0.024, rotation=rot)
         dot = bpy.context.active_object; dot.name = 'PhonesHub'; set_mat(dot, blk)
-        bpy.ops.mesh.primitive_torus_add(major_segments=28, minor_segments=8, major_radius=0.034, minor_radius=0.009, location=c - n * 0.012, rotation=rot)
+        bpy.ops.mesh.primitive_torus_add(major_segments=24, minor_segments=6, major_radius=0.034, minor_radius=0.009, location=c - n * 0.012, rotation=rot)
         pad = bpy.context.active_object; pad.name = 'PhonesPad'; set_mat(pad, soft); smooth(pad)
         # yoke connecting cup to band
         bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.004, depth=0.05, location=c + Vector((0.015 * s, 0.03, 0.0)), rotation=(math.pi / 2, 0, 0.5 * s))
