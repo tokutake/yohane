@@ -161,12 +161,12 @@ def build_hair(head_obj, seed=11):
             y = sy * r + vol + 0.004 + 0.035 * t ** 1.5 - (wave + spread) * sx * 0.6
             return Vector((H.x + x, H.y + y, z))
         K = 8
-        sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.005, n=22, taper=0.7, tip=-0.04, layer=lay)
+        sb.add([P(k / K) for k in range(K + 1)], width=cw, thick=0.005, n=18, taper=0.7, tip=-0.04, layer=lay)
         # two narrower sub-locks start behind the main lock and fan out -> split tips
         for off, lf in ((-0.3, 0.9), (0.3, 0.84)):
             ts = [0.42 + 0.58 * k / 6 for k in range(7)]
             ctrl = [P(t, lf, -0.02, off * cw * (t - 0.42) / 0.58) for t in ts]
-            sb.add(ctrl, width=cw * 0.55, thick=0.004, n=14, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.6)
+            sb.add(ctrl, width=cw * 0.55, thick=0.004, n=11, taper=0.55, tip=-0.04, layer=lay - 1.0, head=0.6)
     # ---- face-framing locks: from the temples down over the cheek edges and
     # jaw, then on down in front of the shoulders (reference front view) ----
     from head import Projector
@@ -187,7 +187,7 @@ def build_hair(head_obj, seed=11):
                     H + Vector((s * (0.085 + o * 1.1) + w, -0.065 + o * 0.5, -0.17)),
                     H + Vector((s * (0.11 + o * 1.2) - w, -0.085 + o * 0.3, -0.27)),
                     H + Vector((s * (0.13 + o) + w * 1.5, -0.1, -0.33 - (k * 0.37 % 0.11)))]
-            sb.add(ctrl, width=0.024 - k * 0.0015, thick=0.005, n=22, axis=Vector((s * 0.02, H.y, 0)), taper=0.7)
+            sb.add(ctrl, width=0.024 - k * 0.0015, thick=0.005, n=17, axis=Vector((s * 0.02, H.y, 0)), taper=0.7)
     # ---- side curtains: volume around the face below the cap (temples/ears) ----
     for s in (1, -1):
         for k, ph in enumerate((1.1, 1.3, 1.5, 1.7)):
@@ -202,14 +202,14 @@ def build_hair(head_obj, seed=11):
                 r = R * 0.85 + 0.035 * min(1, t / 0.3) + 0.025 * t + 0.012 * math.sin(t * 7 + k * 1.3) * t
                 sway = 0.014 * math.sin(t * 6 + k) * t
                 ctrl.append(Vector((H.x + sx_ * r + sway * sy_, H.y + sy_ * r - sway * sx_, z)))
-            sb.add(ctrl, width=0.05, thick=0.005, n=20, taper=0.6, tip=-0.04, layer=0.5)
+            sb.add(ctrl, width=0.05, thick=0.005, n=16, taper=0.6, tip=-0.04, layer=0.5)
     # ---- bangs: a covering layer down to the brows/lids plus finer strands of
     # varied length on top (some fall between the eyes, as in the reference) ----
     def bang(x, tipz, w, off, thick, taper, sway=0.0, tip=0.0):
         ctrl = [H + Vector((x * 0.3, 0.0, 0.1)), H + Vector((x * 0.7, -0.07, 0.088)),
                 surf(x * 0.95, 0.05, off), surf(x * 1.0 + sway * 0.4, 0.02, off),
                 surf(x * 1.04 + sway, tipz, off + 0.002)]
-        sb.add(ctrl, width=w, thick=thick, n=18, axis=Vector((0, H.y + 0.05, 0)), taper=taper, tip=tip, shade=True)
+        sb.add(ctrl, width=w, thick=thick, n=13, axis=Vector((0, H.y + 0.05, 0)), taper=taper, tip=tip, shade=True)
     for x, tz in ((-0.075, -0.024), (-0.052, -0.012), (-0.028, -0.008), (-0.004, -0.006), (0.02, -0.009), (0.044, -0.012), (0.068, -0.022)):
         bang(x, tz, 0.042, 0.011, 0.005, 0.86, tip=0.2)
     fine = [(-0.083, -0.058, 0.022, -0.004), (-0.064, -0.025, 0.024, 0.0), (-0.045, -0.02, 0.02, 0.002),
@@ -244,7 +244,7 @@ def push_out(obj, colliders, margin=0.006):
 
 def back_shell(mat, rnd):
     H = HC
-    rows, cols = 24, 28
+    rows, cols = 18, 28
     V, F, UV = [], [], []
     tips = [0.0] * (cols + 1)
     for j in range(cols + 1):
