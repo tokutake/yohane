@@ -98,17 +98,49 @@ def build():
         uvb = b.data.uv_layers.new(name='UVMap')
         for d in uvb.data: d.uv = (0.5, 0.5)
     body_obj = join([b, h] + ears, 'Body')
+    # thin pieces (drawstrings, straps, belt, garters, headphones, choker) get a 'keep' group before the
+    # join so the collapse decimation below leaves them alone (its short edges would eat them)
+    thin = belt + garter + bandage + strings + straps + phones + choker
+    for o in thin:
+        g = o.vertex_groups.new(name='keep'); g.add(range(len(o.data.vertices)), 1.0, 'REPLACE')
     outfit = join([top, shorts, socks, jacket, hood] + belt + garter + bandage + strings + straps + cap + phones + choker + shoes[1] + shoes[-1], 'Outfit')
     for o in (face_obj, hair_obj, body_obj, outfit):
         # keep 4 strongest influences, normalised (game engines expect <=4)
         select_only(o)
-        bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
-        bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
+        # BONE_DEFORM: the temporary 'keep' group must not take a weight slot or dilute the bone weights
+        bpy.ops.object.vertex_group_limit_total(group_select_mode='BONE_DEFORM', limit=4)
+        bpy.ops.object.vertex_group_normalize_all(group_select_mode='BONE_DEFORM', lock_active=False)
     import atlas
     atlas.build_atlas([body_obj], 'skin', size=1024)
     atlas.build_atlas([face_obj], 'face_parts', size=512)
     atlas.build_atlas([hair_obj], 'hair', size=512)
     atlas.build_atlas([outfit], 'outfit', size=2048)
+    # collapse the outfit to 70% except the thin pieces: split those off by their 'keep' group, collapse the
+    # rest (max surface deviation ~0.5 mm on a 1.58 m model), join them back. Thin parts stay exact.
+    import bmesh
+    me = outfit.data
+    kidx = outfit.vertex_groups['keep'].index
+    thin_v = {v.index for v in me.vertices if any(g.group == kidx and g.weight > 0.5 for g in v.groups)}
+    thin_f = {p.index for p in me.polygons if all(i in thin_v for i in p.vertices)}
+    rest_f = {p.index for p in me.polygons} - thin_f
+    def keep_faces(obj, keep):
+        bm = bmesh.new(); bm.from_mesh(obj.data); bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context='FACES')
+        bm.to_mesh(obj.data); bm.free()
+    thin_obj = outfit.copy(); thin_obj.data = me.copy(); thin_obj.name = 'OutfitThin'
+    bpy.context.scene.collection.objects.link(thin_obj)
+    keep_faces(thin_obj, thin_f)
+    keep_faces(outfit, rest_f)
+    bpy.context.view_layer.objects.active = outfit; select_only(outfit)
+    dec = outfit.modifiers.new('dec', 'DECIMATE'); dec.decimate_type = 'COLLAPSE'; dec.ratio = 0.7; dec.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    select_only(thin_obj); outfit.select_set(True); bpy.context.view_layer.objects.active = outfit
+    bpy.ops.object.join()
+    outfit = bpy.context.active_object
+    outfit.vertex_groups.remove(outfit.vertex_groups['keep'])
+    select_only(outfit)
+    bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (face_obj, hair_obj, body_obj, outfit))
     print('OUT triangles:', tris, 'bones:', len(rig.data.bones))
     return rig
