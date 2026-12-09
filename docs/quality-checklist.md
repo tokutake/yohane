@@ -11,7 +11,7 @@
 
 | ID | 項目 | 合格基準 | 判定 | 状態 |
 |---|---|---|---|---|
-| A1 | ポリゴン数 | 三角形 70,000 以下 | 自動 | ✅ 65,256 |
+| A1 | ポリゴン数 | 三角形 70,000 以下 | 自動 | ✅ 69,546 |
 | A2 | マテリアル数 | 8 以下（テクスチャをアトラス化） | 自動 | ✅ 4 |
 | A2b | スキンメッシュ数 | 4 以下 | 自動 | ✅ 4 |
 | A2c | ボーン数 | 150 以下 | 自動 | ✅ 96 |
@@ -73,7 +73,7 @@
 1. Unity 2022.3 で新規プロジェクトを作り、UniVRM の VRM 1.0 用パッケージ（VRM-0.x 用ではない方）を入れる。
 2. `character.vrm` を Assets にドラッグする。コンソールにエラーが出ないことを確認する。
 3. できた Prefab をシーンに置いて再生する。VRM10Instance の Expression で 17 表情を、Hierarchy で髪とストラップの揺れを確認する。
-4. VRChat 向けには、VRChat SDK のプロジェクトで同じ手順で読み込み、Avatar Descriptor を設定する。三角形 65k・マテリアル 4・ボーン 96 なので、PC 版のランクは Good 相当の見込み。
+4. VRChat 向けには、VRChat SDK のプロジェクトで同じ手順で読み込み、Avatar Descriptor を設定する。三角形 69.5k・マテリアル 4・ボーン 96 なので、PC 版のランクは Good 相当の見込み。
 
 ### D3 利用規約
 `blender/vrm_export.py` の `meta`（avatarPermission, commercialUsage, allowRedistribution, modification, creditNotation）を販売条件に合わせて書き換え、`npm run build:blender` で作り直す。
