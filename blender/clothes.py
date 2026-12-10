@@ -286,7 +286,7 @@ def build_jacket(M):
             a = i * (C + 1) + j; b = a + 1; c = a + C + 1; d = c + 1
             F.append((a, b, d, c))
     # ---------- sleeves ----------
-    N, K = 34, 24
+    N, K = 34, 20
     for s in (1, -1):
         base = len(V)
         x0, x1 = 0.135, 0.618
