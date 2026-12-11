@@ -24,7 +24,11 @@ def build():
     M = clothes.mats()
     top = clothes.build_top(b, M); shorts = clothes.build_shorts(b, M); belt = clothes.build_belt(b, M)
     socks = clothes.build_socks(b, M); garter = clothes.build_garter(b, M); bandage = clothes.build_bandage(b, M)
-    jacket = clothes.build_jacket(M); hood = clothes.build_hood(M, b, jacket); strings = clothes.build_drawstrings(M)
+    jacket = clothes.build_jacket(M)
+    # keep the outfit under the 70k triangle budget: light collapse on the jacket (the largest cloth part)
+    jdec = jacket.modifiers.new('dec', 'DECIMATE'); jdec.ratio = 0.6
+    select_only(jacket); bpy.context.view_layer.objects.active = jacket; bpy.ops.object.modifier_apply(modifier=jdec.name)
+    hood = clothes.build_hood(M, b, jacket); strings = clothes.build_drawstrings(M)
     straps = clothes.build_straps(M)
     choker = clothes.build_choker(b)
     cap = acc.build_cap(); phones = acc.build_headphones()
