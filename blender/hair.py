@@ -23,7 +23,7 @@ def catmull(points, n):
 class StrandBuilder:
     def __init__(self):
         self.V, self.F, self.UV, self.T, self.L, self.S = [], [], [], [], [], []
-    def add(self, ctrl, width, thick, n=22, ring=6, tip=0.0, axis=None, twist=0.0, taper=0.55, layer=1.0, head=0.0, shade=False):
+    def add(self, ctrl, width, thick, n=22, ring=4, tip=0.0, axis=None, twist=0.0, taper=0.55, layer=1.0, head=0.0, shade=False):
         pts = catmull(ctrl, n)
         base = len(self.V)
         self.L.append((base, n, ring, layer))
