@@ -15,6 +15,13 @@ def trim_hidden(b):
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(b.data); bm.free()
 
+def decimate(o, ratio):
+    # collapse-decimate before rigging (weights are assigned afterwards); UVs and boundaries are kept
+    select_only(o)
+    m = o.modifiers.new('Dec', 'DECIMATE'); m.decimate_type = 'COLLAPSE'; m.ratio = ratio
+    m.use_collapse_triangulate = True; m.delimit = {'UV', 'SHARP'} if False else {'UV'}
+    bpy.ops.object.modifier_apply(modifier=m.name)
+
 def build():
     reset()
     b = body.build_body(); b.name = 'Body'
@@ -41,6 +48,7 @@ def build():
     hair.drape_strands(strands, [jacket, hull]); hair.drape_follow(hshell); hair.push_behind(hshell, [jacket, hull], 0.003); hair.clamp_under(hshell, strands)
     bpy.data.objects.remove(hull)
     trim_hidden(b)
+    decimate(strands, 0.78); decimate(jacket, 0.8)
     shoes = {sd: acc.build_sneaker(sd, Vector((0.098 * sd, 0.012, 0.085))) for sd in (1, -1)}
 
     for o in bpy.data.objects:
@@ -110,6 +118,7 @@ def build():
     atlas.build_atlas([hair_obj], 'hair', size=512)
     atlas.build_atlas([outfit], 'outfit', size=2048)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (face_obj, hair_obj, body_obj, outfit))
+    for o in (face_obj, hair_obj, body_obj, outfit): print('OUT mesh', o.name, sum(len(p.vertices) - 2 for p in o.data.polygons))
     print('OUT triangles:', tris, 'bones:', len(rig.data.bones))
     return rig
 
