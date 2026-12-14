@@ -15,6 +15,9 @@ def trim_hidden(b):
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(b.data); bm.free()
 
+HAIR_RATIO = 0.85
+OUTFIT_RATIO = 0.88
+
 def build():
     reset()
     b = body.build_body(); b.name = 'Body'
@@ -99,6 +102,12 @@ def build():
         for d in uvb.data: d.uv = (0.5, 0.5)
     body_obj = join([b, h] + ears, 'Body')
     outfit = join([top, shorts, socks, jacket, hood] + belt + garter + bandage + strings + straps + cap + phones + choker + shoes[1] + shoes[-1], 'Outfit')
+    # triangle budget: collapse-decimate the two heavy meshes (Face has shape keys, Body is already lean)
+    for o, ratio in ((hair_obj, HAIR_RATIO), (outfit, OUTFIT_RATIO)):
+        select_only(o)
+        m = o.modifiers.new('Decimate', 'DECIMATE'); m.decimate_type = 'COLLAPSE'; m.ratio = ratio
+        m.delimit = {'UV', 'SHARP'} if False else {'UV'}; m.use_collapse_triangulate = False
+        bpy.ops.object.modifier_apply(modifier=m.name)
     for o in (face_obj, hair_obj, body_obj, outfit):
         # keep 4 strongest influences, normalised (game engines expect <=4)
         select_only(o)
