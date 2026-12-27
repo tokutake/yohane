@@ -6,6 +6,8 @@ import rig, face, tex, vrm
 HERE = os.path.dirname(os.path.abspath(__file__))
 META = {'name': 'Street Girl v2', 'version': '0.2', 'authors': ['yohane project'], 'licenseUrl': 'https://vrm.dev/licenses/1.0/', 'avatarPermission': 'onlyAuthor', 'allowExcessivelyViolentUsage': False,
         'allowExcessivelySexualUsage': False, 'commercialUsage': 'personalNonProfit', 'allowPoliticalOrReligiousUsage': False, 'allowAntisocialOrHateUsage': False, 'creditNotation': 'required', 'allowRedistribution': False, 'modification': 'prohibited'}
+LITE = {'Body': 10600, 'Outfit': 33000, 'Hair': 18500}             # triangle budget of the game version (the face keeps full detail)
+PRIO = {'shoes': .5, 'acc': .8, 'clothes': .75}                                   # layered / small parts may deviate less
 DEPS = {'body': 'core sdf rig tex', 'clothes': 'core sdf rig tex atlas body outfit_tex', 'shoes': 'core sdf rig atlas body clothes', 'acc': 'core sdf rig atlas body clothes shoes', 'hair': 'core rig tex face body clothes sdf'}
 def cached(mod):
     """re-run a part only when its sources changed"""
@@ -22,11 +24,12 @@ def main():
     for mod in ('body', 'clothes', 'shoes', 'acc', 'hair'):
         if only and mod not in only: continue
         p, im, mt, ch = res[mod].result(); images.update(im); mats += [x for x in mt if x['name'] not in {y['name'] for y in mats}]; chains += ch
+        for q in sum(p.values(), []): q.prio = PRIO.get(mod, 1.)
         for k, v in p.items(): parts.setdefault(k, []).extend(v)
         print(mod, round(time.time() - t0, 1), 's', {k: sum(len(q.F) for q in v) for k, v in p.items()})
     for ms in parts.values():
         for m in ms:
             if m.N is None: m.N = m.normals()
             rig.unpose(m)
-    vrm.write(os.path.join(HERE, 'character_v2.vrm'), parts, mats, images, chains, face.PRESET, META); print('total', round(time.time() - t0, 1), 's')
+    vrm.write(os.path.join(HERE, 'character_v2.vrm'), parts, mats, images, chains, face.PRESET, META); vrm.write(os.path.join(HERE, 'character_v2_lite.vrm'), parts, mats, images, chains, face.PRESET, META, lod=LITE); print('total', round(time.time() - t0, 1), 's')
 if __name__ == "__main__": main()

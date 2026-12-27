@@ -31,15 +31,15 @@ def jbody(P):
 def jacket_f(P): return smin(jbody(P), sleeve(P), .020)
 def fe(y): return np.where(y > 1.10, .084 + (y - 1.10) * .30 + np.maximum(y - 1.2, 0) * .1, .084 + .004 * np.sin(y * 21))
 def top_y(P): return 1.262 - .10 * np.maximum(np.abs(P[:, 0]) - .13, 0) - .030 * smooth(.0, -.09, P[:, 2]) + .012 * smooth(.02, .08, P[:, 2])
-def sleeve_w(P): return jacket_w(P, .42 + .58 * smooth(-.03, .12, sleeve_param(P)[0]))
+def arm_share(P):
+    """how much of the arm motion the cloth takes: one function of position for sleeve AND body, so the armhole seam never opens"""
+    return .10 + .90 * smooth(-.05, .15, sleeve_param(P)[0])
+def sleeve_w(P): return jacket_w(P, arm_share(P))
 def jacket_w(P, t=None):
-    t = smooth(-.03, .03, jbody(P) - sleeve(P)) * smooth(1.06, 1.17, P[:, 1]) * .55 if t is None else t; a = rig.arm_weights(P, soft=.06); sp = rig.spine_weights(P); w = {}
-    hd = a.pop('LeftHand'); a['LeftLowerArm'] = a['LeftLowerArm'] + hd
-    ar = sum(v for k, v in a.items() if k != 'UpperChest') * t
-    for k, v in a.items():
-        if k != 'UpperChest': w[k] = v * t
+    if t is None: t = arm_share(P) * smooth(.050, .012, sleeve(P)) * smooth(1.05, 1.14, P[:, 1])
+    a = rig.arm_weights(P, soft=.06, torso=False); sp = rig.spine_weights(P); w = {k: v * t for k, v in a.items()}; w['LeftLowerArm'] = w['LeftLowerArm'] + w.pop('LeftHand')
     for k, v in sp.items():
-        k = 'UpperChest' if k in ('Neck', 'Head') else k; w[k] = w.get(k, 0) + v * (1 - ar)
+        k = 'UpperChest' if k in ('Neck', 'Head') else k; w[k] = w.get(k, 0) + v * (1 - t)
     return w
 def jacket():
     """body and sleeve are separate surfaces so the arm can lift without webbing"""
@@ -49,7 +49,7 @@ def jacket():
     ang_ = lambda V: np.arctan2(V[:, 0], V[:, 2] + .01) / np.pi; q = paint(m, 'jbody', ang_(m.V), (1.29 - m.V[:, 1]) / .54); sh = shell(q, .0065); solid(sh[1], 'ink'); paint(sh[2], 'lining', ang_(m.V), (1.29 - m.V[:, 1]) / .54); out = sh
     # sleeve
     m = march(sleeve, (.09, .735, -.10), (.41, 1.31, .10), .0135, 'outfit'); s = sleeve_param(m.V)[0]; m = clip(m, SLEN[-1] - .006 - s); m = clip(m, top_y(m.V) - m.V[:, 1]); s = sleeve_param(m.V)[0]; m = clip(m, np.where(s < .10, jbody(m.V) + .016, 1)); m.W = sleeve_w(m.V)
-    s, a, _, _ = sleeve_param(m.V); q, u = cylwrap(m, a / (2 * np.pi) + .5); s = sleeve_param(q.V)[0]; paint(q, 'sleeve', u, (s + .03) / (SLEN[-1] + .03)); out.append(q); sh = shell(m, .0065); solid(sh[1], 'ink'); solid(sh[2], 'purple'); sm = s_ = sleeve_param(sh[2].V)[0]; f = sm[sh[2].F].mean(1); out += [sh[1], faces(sh[2], (f < .06) | (f > SLEN[-1] - .06))]
+    s, a, _, _ = sleeve_param(m.V); q, u = cylwrap(m, a / (2 * np.pi) + .5); s = sleeve_param(q.V)[0]; paint(q, 'sleeve', u, (s + .03) / (SLEN[-1] + .03)); out.append(q); sh = shell(m, .0065); solid(sh[1], 'ink'); solid(sh[2], 'ink'); sm = s_ = sleeve_param(sh[2].V)[0]; f = sm[sh[2].F].mean(1); out += [sh[1], faces(sh[2], (f < .06) | (f > SLEN[-1] - .06))]
     return out + lapel()
 
 def on_jacket(p, off, it=8):
@@ -70,9 +70,9 @@ def lapel():
 def hood():
     """draped hood on the back: lavender lining roll on top, black pouch below"""
     n = 33; u = np.linspace(-1, 1, n); au = np.abs(u); ca = np.sqrt(np.maximum(1 - au ** 2.4, 0))
-    rim = np.stack([.186 * np.sin(u * np.pi / 2) , 1.290 - .030 * ca, .052 - .190 * ca], 1)
+    rim = np.stack([.186 * np.sin(u * np.pi / 2) , 1.290 - .030 * ca - .040 * (1 - ca) ** 2, .052 - .190 * ca], 1)
     att = np.stack([.176 * np.sin(u * np.pi / 2) * (1 - .10 * ca), 1.225 - .215 * ca ** 1.6, .045 - .190 * ca], 1)
-    inn = np.stack([.150 * np.sin(u * np.pi / 2), 1.262 - .045 * ca, .045 - .125 * ca], 1)
+    inn = np.stack([.150 * np.sin(u * np.pi / 2), 1.262 - .045 * ca - .020 * (1 - ca) ** 2, .045 - .125 * ca], 1)
     rows = []; vv = np.linspace(0, 1, 12); outd = nrm(np.stack([np.sin(u * np.pi / 2) * .9, np.zeros(n), -ca - .05], 1))
     for v in np.linspace(1, 0, 6)[:-1]: rows.append(rim * (1 - v) + inn * v + np.array([0, .010, 0]) * np.sin(v * np.pi))
     for v in vv:
@@ -86,7 +86,7 @@ def hood():
     m.V = V * np.where(m.V[:, :1] < 0, [-1, 1, 1], [1, 1, 1]); m.N = nrm(m.normals())
     paint(m, 'hood', m.UV[:, 0], m.UV[:, 1]); L = jacket_w(np.abs(m.V) * [1, 0, 0] + m.V * [0, 1, 1]); m.W = {}
     for k, v in L.items():
-        if k.startswith('Left'): m.W[k] = v * (m.V[:, 0] > 0) * .55; m.W[k.replace('Left', 'Right')] = v * (m.V[:, 0] <= 0) * .55
+        if k.startswith('Left'): m.W[k] = v * (m.V[:, 0] > 0); m.W[k.replace('Left', 'Right')] = v * (m.V[:, 0] <= 0)
     rest = 1 - sum(m.W.values()); m.W['UpperChest'] = rest * smooth(1.02, 1.14, m.V[:, 1]); m.W['Chest'] = rest - m.W['UpperChest']; return [m]
 
 # ------------------------------------------------------------------ top

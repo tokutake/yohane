@@ -14,7 +14,7 @@ def skull(a, y, off):
     th = a / AR; w, f, b, c = face.SEC(np.minimum(y, 1.594)); s, co = np.sin(th), np.cos(th); d = np.where(co > 0, f - c, c - b); n = 2.12
     x = w * spow(s, 2 / n); z = c + d * spow(co, 2 / n); N = nrm(np.stack([s, .10 + 0 * s + np.maximum(y - 1.50, 0) * 6, co], -1)); return np.stack(np.broadcast_arrays(x, y, z), -1) + N * np.asarray(off)[..., None], N
 # ---- curtain behind the back
-CT = table([(.70, .115, -.170, -.268), (.80, .120, -.165, -.258), (.90, .118, -.165, -.250), (1.05, .110, -.150, -.230), (1.17, .106, -.115, -.204), (1.27, .110, -.080, -.156), (1.35, .100, -.046, -.112), (1.42, .087, -.030, -.096), (1.485, .083, -.026, -.0935), (1.52, .077, -.016, -.086), (1.55, .066, -.012, -.074), (1.60, .036, -.01, -.045)])
+CT = table([(.70, .115, -.170, -.268), (.80, .138, -.165, -.258), (.90, .134, -.165, -.250), (1.05, .124, -.150, -.230), (1.17, .112, -.115, -.204), (1.27, .110, -.080, -.156), (1.35, .100, -.046, -.112), (1.42, .087, -.030, -.096), (1.485, .083, -.026, -.0935), (1.52, .077, -.016, -.086), (1.55, .066, -.012, -.074), (1.60, .036, -.01, -.045)])
 _H = None
 def backz():
     """lowest z the hair may take so it always lies on top of the hood and jacket"""
@@ -47,9 +47,9 @@ def front_lock(pts, w, off, cell, rows=13, k=7, tip=.55, th=.0045, puff=.0035, r
 def free_lock(pts, w, out, cell, rows=24, k=5, tip=.6, th=.005, puff=.004, root=.6, twist=0.):
     C_ = spline(pts, rows); t = np.linspace(0, 1, rows); T, X, O = frames(C_, out); a = twist * t[:, None]; X, O = X * np.cos(a) + O * np.sin(a), O * np.cos(a) - X * np.sin(a); wd = w * prof(t, tip, root); j = np.linspace(-1, 1, k)
     P = C_[:, None] + X[:, None] * (j[None, :, None] * wd[:, None, None] / 2) + O[:, None] * ((puff * (1 - j ** 2))[None, :, None] * np.minimum(wd / w * 1.4, 1)[:, None, None]); N = nrm(O[:, None] + .5 * X[:, None] * j[None, :, None]); return lens(P, np.broadcast_to(N, P.shape), th * np.clip(wd / w * 1.5, .15, 1), cell, C_[:, 1])
-def back_lock(s0, w, y1, off, cell, ph, amp=.095, rows=28, k=7, y0=1.575, tip=.42, drift=0.):
-    y = np.linspace(y0, y1, rows); t = np.linspace(0, 1, rows); wave = np.sin((1.38 - y) / .235 * 2 * np.pi + ph) * amp * smooth(1.38, 1.05, y); c = s0 + wave + drift * smooth(1.4, .9, y); W = CT(y)[0] * np.pi / 2; wd = w * prof(t, tip, .8) / W; j = np.linspace(-1, 1, k)
-    S_ = c[:, None] + j[None] * wd[:, None] / 2; o = off + .009 * (1 - j[None] ** 2) * np.minimum(prof(t, tip) * 1.4, 1)[:, None] + (.022 * smooth(.6, 1, t) * np.sin(ph * 2 + 1))[:, None] + .006 * np.sin((1.38 - y) / .235 * 2 * np.pi + ph + 1.4)[:, None] * smooth(1.35, 1.05, y)[:, None]
+def back_lock(s0, w, y1, off, cell, ph, amp=.095, rows=28, k=7, y0=1.575, tip=.42, drift=0., wl=.235):
+    y = np.linspace(y0, y1, rows); t = np.linspace(0, 1, rows); wave = np.sin((1.38 - y) / wl * 2 * np.pi + ph) * amp * smooth(1.38, 1.05, y); c = s0 + wave + drift * smooth(1.4, .9, y); W = CT(y)[0] * np.pi / 2; wd = w * prof(t, tip, .8) / W; j = np.linspace(-1, 1, k)
+    S_ = c[:, None] + j[None] * wd[:, None] / 2; o = off + .009 * (1 - j[None] ** 2) * np.minimum(prof(t, tip) * 1.4, 1)[:, None] + (.022 * smooth(.6, 1, t) * np.sin(ph * 2 + 1))[:, None] + .006 * np.sin((1.38 - y) / wl * 2 * np.pi + ph + 1.4)[:, None] * smooth(1.35, 1.05, y)[:, None]
     P, N = curtain(S_, np.repeat(y[:, None], k, 1), np.maximum(o, .001)); return lens(P, nrm(N + .35 * np.stack([np.cos(S_ * np.pi / 2), 0 * S_, np.sin(S_ * np.pi / 2)], -1) * j[None, :, None]), .006 * np.clip(prof(t, tip) * 1.5, .12, 1), cell, y)
 
 BY = np.array([1.43, 1.32, 1.20, 1.07, .94, .80]); BS = np.array([-.85, -.42, 0, .42, .85])
@@ -88,16 +88,22 @@ def build(images):
     B = np.array(SIDE)
     for s in (1, -1):
         def L(d, w, end, cell, out=(1, 0, .8), **q):
-            p = B.copy(); g = np.linspace(0, 1, len(p)); p = p + np.outer(g ** .8, d) ; p[:, 1] = p[0, 1] + (p[:, 1] - p[0, 1]) * end; p = p * [s, 1, 1]; ms.append(side_w(free_lock(p, w, np.array(out) * [s, 1, 1], cell, rows=30, **q), s))
+            q_ = np.linspace(0, 1, len(B)); g = q_ * min(end, 1.); p = np.stack([PchipInterpolator(q_, B[:, k])(g) for k in range(3)], 1) + np.outer(g ** .8, d); p[-1] += [-.006, 0, -.004]      # cut the path short instead of squashing it
+            if end > 1: p[-1, 1] -= (end - 1) * .3
+            p = p * [s, 1, 1]; ms.append(side_w(free_lock(p, w, np.array(out) * [s, 1, 1], cell, rows=30, **q), s))
         L((.012, 0, -.010), .040, .88, 1, th=.006, puff=.008); L((.000, 0, .000), .042, .80 if s > 0 else .92, 5 if s > 0 else 0, th=.007, puff=.009, tip=.7); L((-.010, 0, .012), .018, .56, 2, th=.004); L((.026, 0, -.016), .026, 1.04, 6, th=.005, puff=.006, tip=.7); L((.010, 0, .014), .010, 1.08, 3, th=.003); L((-.002, 0, .010), .006, .50, 4, th=.002)
         n = 'HairSide' + ('L' if s > 0 else 'R'); ch.append((n, 'Head', [B[i] * [s, 1, 1] for i in SJ], dict(stiff=1.0, grav=.12, drag=.45, r=.014, col=['body', 'arms'])))
     # ---- back: inner sheet, then two layers of locks
-    s = np.linspace(-1.02, 1.02, 41); y = np.linspace(1.585, 1.16, 34); Sg, Yg = np.meshgrid(s, y); jag = .10 * np.abs(((s + 1.02) * 4.2) % 1 - .5); Yg = Yg - (np.linspace(0, 1, 34) ** 3)[:, None] * jag[None]; P, N = curtain(Sg, Yg, np.full(Sg.shape, .001)); m = grid(P, huv(np.repeat(((s + 1) * 2.5 % 1)[None], 34, 0), Yg, 7), mat='hair'); m.N = N.reshape(-1, 3).copy()
+    s = np.linspace(-1.02, 1.02, 41); y = np.linspace(1.585, 1.33, 26); Sg, Yg = np.meshgrid(s, y); jag = .10 * np.abs(((s + 1.02) * 4.2) % 1 - .5); Yg = Yg - (np.linspace(0, 1, 26) ** 3)[:, None] * jag[None]; P, N = curtain(Sg, Yg, np.full(Sg.shape, .001)); m = grid(P, huv(np.repeat(((s + 1) * 2.5 % 1)[None], 26, 0), Yg, 7), mat='hair'); m.N = N.reshape(-1, 3).copy()
     if (np.cross(m.V[m.F[:, 1]] - m.V[m.F[:, 0]], m.V[m.F[:, 2]] - m.V[m.F[:, 0]]) * m.N[m.F[:, 0]]).sum() < 0: m.flip()
     inn = m.copy(); inn.F = inn.F[:, ::-1]; inn.N = -inn.N; inn.V = inn.V - m.N * .002; inn.UV = huv(np.full(len(inn.V), .5), np.full(len(inn.V), 1.60), 7); ms += [back_w(m), back_w(inn)]
-    for i, s0 in enumerate(np.linspace(-.93, .93, 10)): ms.append(back_w(back_lock(s0, .078, .80 + .10 * abs(s0) + rng.uniform(-.02, .05), .005, i % 7, 1.0 + i * .55 + rng.uniform(-.3, .3))))
-    for i, s0 in enumerate(np.linspace(-.86, .86, 8)): ms.append(back_w(back_lock(s0, .062, .75 + .12 * abs(s0) + rng.uniform(-.02, .09), .012, (i * 3 + 1) % 7, .3 + i * .8, amp=.13, y0=1.56, tip=.50)))
-    for i in range(10): s0 = rng.uniform(-.85, .85); ms.append(back_w(back_lock(s0, rng.uniform(.012, .022), rng.uniform(.74, 1.05), .020, i % 7, rng.uniform(0, 6), amp=rng.uniform(.10, .17), y0=1.50, tip=.6, k=5)))
+    # upper layer: short overlapping locks that end on the hood
+    for i, s0 in enumerate(np.linspace(-.93, .93, 10)): ms.append(back_w(back_lock(s0, .066, 1.300 - .075 * abs(s0) + .015 * np.sin(i * 2.1), .009, i % 7, 1.0 + i * .9, rows=18, tip=.38)))
+    # long hair gathers into separate waving clumps, so the hood shows between them
+    for c, (s0, y1, dr, ph) in enumerate(((-.74, .84, -.08, .4), (-.24, .76, -.06, 1.6), (.66, .82, .04, 4.4))):
+        for k, (ds, w, dy, off, dp) in enumerate(((0, .074, 0, .006, 0), (-.15, .052, .10, .011, -.35), (.15, .050, .06, .013, .30), (.05, .030, -.03, .020, .55), (-.23, .014, .17, .018, -.8), (.24, .013, .13, .020, .8))):
+            ms.append(back_w(back_lock(s0 + ds, w, y1 + dy, off, (c * 2 + k) % 7, ph + dp, amp=.12 + .015 * k, y0=1.56, tip=.50, drift=dr + ds * .12, k=7 if w > .02 else 5, wl=.31)))
+    ms.append(back_w(back_lock(.22, .034, 1.02, .008, 3, 3.0, amp=.12, y0=1.55, tip=.6, wl=.31)))
     # ---- flyaway curls at the sides
     for s in (1, -1):
         for i, p in enumerate(([(.088, 1.500, -.030), (.108, 1.440, -.030), (.120, 1.385, -.034), (.112, 1.360, -.036), (.103, 1.372, -.036)], [(.086, 1.45, -.050), (.112, 1.360, -.062), (.146, 1.300, -.080), (.150, 1.262, -.090), (.138, 1.255, -.092)], [(.088, 1.42, -.060), (.128, 1.325, -.085), (.172, 1.280, -.120), (.186, 1.225, -.140), (.172, 1.185, -.145)],

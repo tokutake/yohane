@@ -17,7 +17,21 @@ class Writer:
         if mm: d['min'] = a.min(0).tolist(); d['max'] = a.max(0).tolist()
         s.j['accessors'].append(d); return len(s.j['accessors']) - 1
 
-def write(path, parts, materials, images, chains, exprs, meta):
+def reduce(ms, budget):
+    """game version of a list of meshes: same vertices, fewer triangles"""
+    import subprocess, tempfile, os, json
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, 'j'); jobs = []; raw = b''
+        for m in ms:
+            a, b, c = m.V[m.F[:, 0]], m.V[m.F[:, 1]], m.V[m.F[:, 2]]; F = m.F[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-10]
+            jobs.append(dict(n=len(m.V), m=F.size, prio=getattr(m, 'prio', 1.) if len(F) > 60 else 0)); raw += m.V.astype('f4').tobytes() + np.hstack([m.N, m.UV]).astype('f4').tobytes() + F.astype('u4').tobytes()
+        open(f, 'wb').write(raw); json.dump(dict(budget=budget, parts=jobs), open(f + '.json', 'w'))
+        subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lod.mjs'), f], check=True); r = np.fromfile(f + '.out', 'u4').astype(int); ln = json.load(open(f + '.len'))
+    out = []
+    for m, F in zip(ms, np.split(r, np.cumsum(ln)[:-1])): q = m.copy(); q.F = F.reshape(-1, 3); out.append(q)
+    return out
+
+def write(path, parts, materials, images, chains, exprs, meta, lod=None):
     """parts: {mesh name: [Mesh,...]} already un-posed with W; materials: list of dict(name, tex, ...)
     chains: [(name, parent, [points], opts)] ; exprs: {preset: {morph: weight}}"""
     w = Writer(); j = w.j
@@ -56,13 +70,14 @@ def write(path, parts, materials, images, chains, exprs, meta):
         d['extensions'] = {'VRMC_materials_mtoon': e}; j['materials'].append(d)
     j['meshes'] = []; roots = [idx['Hips']]; mnode = {}; tris = 0; targets = {}
     for pn, ms in parts.items():
+        if lod and pn in lod: ms = reduce(ms, lod[pn])
         prims = []; tn = sorted({k for m in ms for k in m.morphs})
         for mat in dict.fromkeys(m.mat for m in ms):
-            m = merge([x for x in ms if x.mat == mat]); tris += len(m.F)
+            m = merge([x for x in ms if x.mat == mat])
             # drop degenerate + unused
             a, b, c = m.V[m.F[:, 0]], m.V[m.F[:, 1]], m.V[m.F[:, 2]]
             F = m.F[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-10]
-            used = np.unique(F); re = np.full(len(m.V), -1); re[used] = np.arange(len(used)); F = re[F]
+            tris += len(F); used = np.unique(F); re = np.full(len(m.V), -1); re[used] = np.arange(len(used)); F = re[F]
             Wm = np.zeros((len(used), len(joints)))
             for b_, ww in m.W.items(): Wm[:, jmap[b_]] = ww[used]
             top = np.argsort(-Wm, 1)[:, :4]; tw = np.take_along_axis(Wm, top, 1); tw[tw < 1e-3] = 0; tw /= tw.sum(1, keepdims=True); top[tw == 0] = 0

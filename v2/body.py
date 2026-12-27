@@ -74,7 +74,7 @@ def build(images):
     for _ in range(5): m.N = nrm(relax(m.N, m.F, .7))
     m = clip(m, m.V[:, 0]); m.V[np.abs(m.V[:, 0]) < 1e-6, 0] = 0
     s = (m.V - S) @ nrm(E - S); inarm = (arm(m.V) < torso(m.V) - .004) & ((m.V[:, 1] > .98) | (m.V[:, 0] > .185))
-    cut = np.where(inarm, .115 - s, 1.); m = clip(m, cut)
+    cut = np.where(inarm, .262 - s, 1.); m = clip(m, cut)
     y = m.V[:, 1]; m = clip(m, np.maximum(y - .985, .87 - y)); y = m.V[:, 1]; m = clip(m, y - .20)
     m.W = body_weights(m.V); ms = planar(m) + hand(); ms += [q.mirror() for q in ms]
     for q in ms: q.mat = 'skin'
