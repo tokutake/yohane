@@ -104,7 +104,7 @@ class Head:
         gx = surf_t(g[:, 0], g[:, 1])[:, :2]; front = np.abs(g[:, 0]) < np.pi / 2
         d, _ = cKDTree(sp).query(gx); inside = np.zeros(len(g), bool)
         for s in (1, -1):
-            e = (gx - [s * EX, EY]) / [HW * 1.42, .0168]; inside |= (e ** 2).sum(1) < 1
+            e = (gx - [s * EX, EY]) / [HW * 1.52, .0218]; inside |= (e ** 2).sum(1) < 1
         inside |= (((gx - [0, MY - .0005]) / [.0135, .0052]) ** 2).sum(1) < 1
         g = g[~(front & (inside | (d < .0016)))]
         dom = np.vstack([np.stack([theta(sp[:, 0], sp[:, 1]), sp[:, 1]], 1), g]); sc = np.array([.075, 1.0])
@@ -157,11 +157,11 @@ def decals(P):
     out = []; t = np.linspace(-1, 1, 25)
     for s in (1, -1):
         c = 1 - np.clip((P['oL' if s > 0 else 'oR']) * (1 - P['happy']), 0, 1)
-        out.append(patch(s * EX, EY - .001, HW * 1.26, .0150, -.0034, 'sclera', mat='face_in', flat=0.))
+        out.append(patch(s * EX, EY - .001, HW * 1.26, .0150, -.0034 - .007 * c, 'sclera', mat='face_in', flat=0.))
         ix, iy = s * (EX - .0009) + P['lx'] * .0056, EY + ICY + P['ly'] * .0042; k = 1 - .10 * P['wide']
-        out.append(patch(ix, iy, IR * k, IRY * k, -.0024, 'iris', flat=0.))
-        T = np.linspace(-1, 1, 25); x, y = lidxy(P, s, T, True); sh = strip(P, np.stack([x, y], 1), .0062, .0008, cell('shade'), 2, -.0017); out.append(sh)
-        out.append(patch(ix, iy, IR * k, IRY * k, -.0010, 'hi', flat=0.))
+        out.append(patch(ix, iy, IR * k, IRY * k, -.0024 - .007 * c, 'iris', flat=0.))
+        T = np.linspace(-1, 1, 25); x, y = lidxy(P, s, T, True); sh = strip(P, np.stack([x, y], 1), .0062, .0008, cell('shade'), 2, -.0017 - .007 * c); out.append(sh)
+        out.append(patch(ix, iy, IR * k, IRY * k, -.0010 - .007 * c, 'hi', flat=0.))
         x, y = lidxy(P, s, T, False); out.append(strip(P, np.stack([x, y], 1), .0042, .0010, cell('low'), 3, .0005) if True else None)
         x, y = lidxy(P, s, T, True); cr = np.stack([x, y + .0052 - .0030 * c + .0006 * T], 1); out.append(strip(P, cr[2:-1], .0010, .0010, cell('crease'), 2, .0005))
         # upper lash incl. wing
