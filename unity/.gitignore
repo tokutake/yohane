@@ -1,0 +1,13 @@
+Library/
+Temp/
+Logs/
+UserSettings/
+obj/
+Result/
+*.csproj
+*.sln
+*.meta
+Packages/packages-lock.json
+ProjectSettings/*
+!ProjectSettings/ProjectVersion.txt
+Assets/Scenes/

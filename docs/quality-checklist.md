@@ -70,6 +70,7 @@
 ## 引き継ぎ手順（要外部）
 
 ### A10 Unity / VRChat
+v2 は `unity/` のプロジェクトで自動確認できる（手順は `unity/README.md`）。以下は旧版と、手作業で確認する場合の手順。
 1. Unity 2022.3 で新規プロジェクトを作り、UniVRM の VRM 1.0 用パッケージ（VRM-0.x 用ではない方）を入れる。
 2. `character.vrm` を Assets にドラッグする。コンソールにエラーが出ないことを確認する。
 3. できた Prefab をシーンに置いて再生する。VRM10Instance の Expression で 17 表情を、Hierarchy で髪とストラップの揺れを確認する。

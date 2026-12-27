@@ -56,6 +56,8 @@ node blender/qa_check.mjs v2/character_v2_lite.vrm
 bash v2/measure_all.sh
 ```
 
+Unity での確認は [`unity/README.md`](unity/README.md) を参照（まだ実機では未実行）。
+
 ## ファイル
 
 | パス | 内容 |
