@@ -25,6 +25,32 @@ Blender の Python スクリプトだけで生成しています（手作業の�
 ![expressions](docs/images/expressions.png)
 ![poses](docs/images/poses.png)
 
+## v2（一から作り直した版）
+
+`v2/` は、上の版のコードを使わずに一から作り直したモデルです（`v2/character_v2.vrm`）。旧版は比較用に残しています。
+
+![v2 turnaround](v2/images/turnaround.png)
+![v2 expressions](v2/images/expressions.png)
+
+- 体・服・靴は陰関数曲面をマーチングキューブで面にし、境界を切り抜いて作成。顔は目と口に実際の開口があり、表情で変形します。
+- 約 16.9 万三角形、5 マテリアル、107 ボーン、揺れ物 15 本、表情 17 種。技術チェックは 15 項目中 14 項目合格（三角形数の上限 7 万だけ超過）。
+
+```bash
+pip install bpy==5.3.0 numpy scipy scikit-image pillow
+```
+
+```bash
+python3 v2/build.py
+```
+
+```bash
+node blender/qa_check.mjs v2/character_v2.vrm
+```
+
+```bash
+bash v2/measure_all.sh
+```
+
 ## ファイル
 
 | パス | 内容 |

@@ -46,7 +46,7 @@ check('A8', 'textures power-of-two & <= 2048', sizes.every(([w, h]) => pot(w) &&
 // ---- skin weights ----
 const readAcc = (i) => {
   const a = acc(i), bv = js.bufferViews[a.bufferView];
-  const comp = { 5126: Float32Array, 5121: Uint8Array, 5123: Uint16Array }[a.componentType];
+  const comp = { 5125: Uint32Array, 5126: Float32Array, 5121: Uint8Array, 5123: Uint16Array }[a.componentType];
   const n = { VEC4: 4, VEC3: 3, SCALAR: 1 }[a.type];
   const off = (bv.byteOffset || 0) + (a.byteOffset || 0);
   const arr = new comp(bin.buffer.slice(bin.byteOffset + off, bin.byteOffset + off + a.count * n * comp.BYTES_PER_ELEMENT));
